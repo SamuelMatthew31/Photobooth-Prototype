@@ -1,0 +1,2935 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalBooth Pro — Direct USB Camera Shutter, Borderless Print & Extended Display</title>
+  <style>
+    :root {
+      --bg: #0b0d11;
+      --panel: #14171f;
+      --card: #1c202b;
+      --border: #2b3140;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr 435px;
+      height: 100vh;
+    }
+    .panel {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 13px 15px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+    h2 {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+      margin-top: 2px;
+    }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    select, input[type="number"], input[type="file"], input[type="text"], button {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; background: var(--card); }
+    button:hover:not(:disabled) { filter: brightness(1.15); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.success { background: var(--success); border-color: var(--success); color: #042f1e; }
+    button.warning { background: var(--warning); border-color: var(--warning); color: #1c1002; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
+    .checkbox-row input { width: auto; cursor: pointer; }
+
+    .status-box {
+      font-size: 11px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      line-height: 1.42;
+      color: #cbd5e1;
+    }
+    .status-box.ok { border-color: #065f46; background: #064e3b44; color: #6ee7b7; }
+    .status-box.err { border-color: #7f1d1d; background: #7f1d1d44; color: #fca5a5; }
+
+    /* USB FOLDER DROPZONE */
+    .usb-drop-zone {
+      border: 1.5px dashed #475569;
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 8px;
+      padding: 11px 10px;
+      text-align: center;
+      font-size: 11px;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      line-height: 1.4;
+    }
+    .usb-drop-zone:hover,
+    .usb-drop-zone.dragover {
+      border-color: var(--success);
+      background: rgba(16, 185, 129, 0.14);
+      color: #ecfdf5;
+    }
+
+    /* STAGE TENGAH */
+    .stage-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      position: relative;
+      background: #07080b;
+    }
+    .stage-header {
+      position: absolute;
+      top: 12px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .monitor-box {
+      position: relative;
+      width: 100%;
+      max-width: 850px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+    }
+    video {
+      position: absolute;
+      left: 0%;
+      top: 0%;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease;
+    }
+    .obs-slots-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .obs-slot-img {
+      position: absolute;
+      object-fit: cover;
+      background: #000;
+    }
+    .obs-overlay-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      pointer-events: none;
+      z-index: 3;
+      display: none;
+    }
+
+    /* HUD TOP BAR */
+    .extended-hud-bar {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(11, 13, 17, 0.85);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      padding: 7px 14px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.65);
+      pointer-events: none;
+    }
+    .extended-hud-bar.hidden { display: none !important; }
+    .hud-status-pill {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .hud-dot-live {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+    .hud-dot-live.counting {
+      background: #f59e0b;
+      box-shadow: 0 0 12px #f59e0b;
+    }
+    .hud-shot-dots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      border-left: 1px solid rgba(148, 163, 184, 0.35);
+      padding-left: 9px;
+    }
+    .shot-pip {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 10.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid #475569;
+      color: #94a3b8;
+      transition: all 0.2s ease;
+    }
+    .shot-pip.active {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+      transform: scale(1.15);
+    }
+    .shot-pip.done {
+      border-color: #10b981;
+      background: #10b981;
+      color: #022c22;
+    }
+
+    /* TIMER COUNTDOWN OVERLAY DI TENGAH LAYAR */
+    .countdown-badge {
+      position: absolute;
+      left: 0%;
+      top: 0%;
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.28);
+      z-index: 6;
+      pointer-events: none;
+    }
+    .timer-ring-wrap {
+      position: relative;
+      width: 164px;
+      height: 164px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .timer-ring-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    .timer-ring-bg {
+      fill: rgba(11, 13, 17, 0.72);
+      stroke: rgba(255, 255, 255, 0.28);
+      stroke-width: 8;
+    }
+    .timer-ring-fg {
+      fill: none;
+      stroke: #f59e0b;
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 408.4;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 0.35s linear, stroke 0.2s ease;
+    }
+    .timer-number-text {
+      position: relative;
+      font-size: 80px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 4px 24px rgba(0,0,0,0.95);
+      line-height: 1;
+    }
+    .timer-caption-pill {
+      margin-top: 12px;
+      background: rgba(11, 13, 17, 0.9);
+      border: 1.5px solid rgba(255, 255, 255, 0.38);
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 7px 18px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.75);
+    }
+
+    /* INDIKATOR GAMBAR SUDAH TERCAPTURE DI TENGAH LAYAR */
+    .capture-indicator {
+      position: absolute;
+      left: 0%;
+      top: 0%;
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 47, 30, 0.35);
+      z-index: 7;
+      pointer-events: none;
+    }
+    .capture-indicator.show {
+      display: flex;
+      animation: popCapture 0.24s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+    @keyframes popCapture {
+      0% { transform: scale(0.84); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .capture-card {
+      background: rgba(6, 78, 59, 0.95);
+      border: 2px solid #34d399;
+      border-radius: 16px;
+      padding: 14px 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(6px);
+    }
+    .capture-check-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #10b981;
+      color: #022c22;
+      font-size: 24px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .capture-thumb-mini {
+      width: 72px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1.5px solid #a7f3d0;
+      background: #000;
+    }
+    .capture-title {
+      font-size: 18px;
+      font-weight: 900;
+      color: #ecfdf5;
+      letter-spacing: 0.04em;
+    }
+    .capture-sub {
+      font-size: 12px;
+      color: #a7f3d0;
+      margin-top: 2px;
+    }
+
+    /* SHOWCASE HASIL FOTO SETELAH SESI SELESAI DI EXTENDED DISPLAY */
+    .extended-result-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.94) 0%, rgba(5, 7, 11, 0.98) 100%);
+      backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 14px;
+      pointer-events: none;
+    }
+    .extended-result-overlay.open {
+      display: flex;
+      animation: fadeResultIn 0.3s ease-out;
+    }
+    @keyframes fadeResultIn {
+      0% { opacity: 0; transform: scale(0.96); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .result-banner-badge {
+      background: rgba(6, 78, 59, 0.92);
+      border: 1.5px solid #34d399;
+      color: #ecfdf5;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7);
+    }
+    .result-main-frame-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+    .result-main-frame-wrap img {
+      max-width: 88%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      background: #000;
+      border-radius: 8px;
+      border: 3px solid #f8fafc;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.9);
+    }
+    .result-thumbs-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .result-thumbs-strip img {
+      height: 64px;
+      width: auto;
+      border-radius: 6px;
+      border: 1.5px solid #64748b;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    }
+
+    .flash-screen {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 9;
+      transition: opacity 0.22s ease-out;
+    }
+
+    /* PAPER SHEET PREVIEW CONTAINER (DIPERBESAR & ANTI-PENYUSUTAN FLEX) */
+    .paper-stage {
+      width: 100%;
+      flex-shrink: 0;
+      min-height: 360px;
+      height: auto;
+      background: repeating-conic-gradient(#12151c 0% 25%, #181c26 0% 50%) 50% / 16px 16px;
+      border: 1.5px solid #475569;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      position: relative;
+      cursor: zoom-in;
+      transition: border-color 0.15s ease;
+    }
+    .paper-stage:hover {
+      border-color: var(--accent);
+    }
+    .paper-stage canvas {
+      max-width: 100%;
+      max-height: 310px;
+      width: auto;
+      height: auto;
+      background: #000000;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.8);
+      border: 1px solid #64748b;
+      transition: all 0.2s ease;
+    }
+    .paper-dim-tag {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.92);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* MODAL ZOOM PREVIEW BESAR */
+    .zoom-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 10, 0.92);
+      backdrop-filter: blur(6px);
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 14px;
+      cursor: zoom-out;
+    }
+    .zoom-modal-backdrop.open {
+      display: flex;
+    }
+    .zoom-modal-backdrop img {
+      max-width: 92vw;
+      max-height: 82vh;
+      width: auto;
+      height: auto;
+      background: #000;
+      border: 2px solid #94a3b8;
+      border-radius: 8px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.95);
+      cursor: default;
+    }
+
+    /* MODAL SESI PRINTING */
+    .print-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 10, 0.86);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .print-modal-backdrop.open { display: flex; }
+    .print-modal-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 880px;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+    }
+    .print-modal-preview-area {
+      background: repeating-conic-gradient(#0e1117 0% 25%, #151922 0% 50%) 50% / 20px 20px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid var(--border);
+    }
+    .print-modal-preview-area img {
+      max-width: 100%;
+      max-height: 440px;
+      width: auto;
+      height: auto;
+      background: #000;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.85);
+      border: 1px solid #64748b;
+    }
+    .print-modal-controls {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    /* EXTENDED DISPLAY MODE (?mode=display) */
+    body.display-mode .app-grid { display: block; }
+    body.display-mode .panel,
+    body.display-mode .stage-header,
+    body.display-mode .controls-bar,
+    body.display-mode .print-modal-backdrop,
+    body.display-mode .zoom-modal-backdrop { display: none !important; }
+    body.display-mode .stage-wrapper { display: flex; padding: 0; width: 100vw; height: 100vh; }
+    body.display-mode .monitor-box { max-width: none; width: 100vw; height: 100vh; border: none; border-radius: 0; }
+    body.display-mode .timer-ring-wrap { width: 220px; height: 220px; }
+    body.display-mode .timer-number-text { font-size: 110px; }
+    body.display-mode .timer-caption-pill { font-size: 19px; padding: 9px 24px; }
+    body.display-mode .capture-card { padding: 18px 28px; }
+    body.display-mode .capture-title { font-size: 24px; }
+    body.display-mode .capture-sub { font-size: 14px; }
+    body.display-mode .capture-thumb-mini { width: 92px; height: 62px; }
+    body.display-mode .extended-hud-bar { top: 20px; right: 24px; padding: 10px 18px; }
+    body.display-mode .hud-status-pill { font-size: 14px; }
+    body.display-mode .result-banner-badge { font-size: 18px; padding: 10px 26px; }
+    body.display-mode .result-thumbs-strip img { height: 84px; }
+
+    #fullscreenDisplayBtn {
+      display: none;
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      width: auto;
+      z-index: 20;
+      padding: 10px 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #475569;
+    }
+    body.display-mode #fullscreenDisplayBtn { display: block; }
+
+    @page { margin: 0mm; }
+    @media print {
+      html, body { margin: 0 !important; padding: 0 !important; width: 100%; height: 100%; }
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+      }
+      #printArea img { width: 100%; height: 100%; object-fit: fill; }
+    }
+    #printArea { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="app-grid">
+  <!-- PANEL KIRI: KAMERA HARDWARE SHUTTER & FRAME -->
+  <div class="panel">
+    <h2>1. Kamera & Metode Capture</h2>
+    <div id="camStatusBadge" class="status-box">Menginisialisasi kamera...</div>
+    <div>
+      <label>Sumber Live View (HDMI Capture Card / Webcam)</label>
+      <select id="cameraSelect"></select>
+    </div>
+    <div class="row">
+      <button id="refreshCamBtn">Refresh Live View</button>
+      <button class="warning" id="testCamBtn">Test Cam (Simulasi)</button>
+    </div>
+
+    <div>
+      <label>Metode Pengambilan Gambar (Strict Camera Shutter)</label>
+      <select id="captureEngineSelect">
+        <option value="strict_usb_auto" selected>Shutter Fisik Kamera USB (Strict — Tanpa Screenshot)</option>
+        <option value="digicamcontrol">Shutter Fisik DSLR — digiCamControl (Kabel USB)</option>
+        <option value="wia">Shutter Fisik Kamera — Windows WIA (Kabel USB)</option>
+        <option value="image_capture">UVC Still Sensor — ImageCapture.takePhoto()</option>
+        <option value="grab_frame">Mode Darurat: Grab Frame Video HDMI (Screenshot)</option>
+      </select>
+    </div>
+    <div id="captureEngineBadge" class="status-box">
+      Mendeteksi jalur shutter fisik kamera USB...
+    </div>
+    <div class="row">
+      <button id="refreshHardwareCamBtn">Cek Kamera USB</button>
+      <button class="primary" id="testShutterBtn">Test Shutter Kamera</button>
+    </div>
+
+    <div class="checkbox-row">
+      <input type="checkbox" id="mirrorToggle" checked />
+      <span>Mirror Live Preview (Tamu)</span>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="soundToggle" checked />
+      <span>Efek Suara Beep & Shutter</span>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="extendedHudToggle" checked />
+      <span>Tampilkan Timer & Indikator di Extended</span>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="extendedShowResultToggle" checked />
+      <span>Pajang Hasil Foto di Extended Setelah Selesai</span>
+    </div>
+    <button class="primary" id="openExtendedBtn">Buka Extended Display (OBS Mode)</button>
+
+    <h2>2. Frame Utama (Auto-Detect Spot Transparan)</h2>
+    <div>
+      <label>Upload Frame Photobooth (PNG Transparan)</label>
+      <input type="file" id="printTemplateUpload" accept="image/png,image/jpeg" />
+    </div>
+    <div id="templateStatusBadge" class="status-box">
+      Unggah frame PNG transparan. Jumlah foto dalam 1 sesi otomatis mengikuti jumlah spot transparan pada frame.
+    </div>
+    <div>
+      <label>Aturan Pengisian Spot Transparan</label>
+      <select id="mappingModeSelect">
+        <option value="all_unique">1 Spot Transparan = 1 Foto Baru (Isi Semua Spot)</option>
+        <option value="twin_duplicate">Twin-Strip Kiri & Kanan Sama (N/2 Foto)</option>
+      </select>
+    </div>
+    <div id="slotInputs"></div>
+
+    <h2>3. Frame Overlay Extended Display</h2>
+    <div>
+      <label>Upload Frame Layar Extended 16:9 (Opsional)</label>
+      <input type="file" id="obsOverlayUpload" accept="image/png,image/jpeg" />
+    </div>
+    <div>
+      <label>Mode Penyesuaian Layar Kamera ke Frame</label>
+      <select id="cameraAutoFitMode">
+        <option value="auto" selected>Otomatis Ikuti Lubang Transparan Utama</option>
+        <option value="active_spot">Ikuti Kotak Spot yang Sedang Difoto</option>
+        <option value="bounding_all">Pas Area Gabungan Semua Spot Transparan</option>
+        <option value="fullscreen">Penuh 100% Layar Monitor</option>
+      </select>
+    </div>
+    <div style="background:var(--card); padding:6px 8px; border-radius:6px; border:1px solid var(--border);">
+      <label style="color:#e2e8f0; font-weight:600;">Posisi Layar Kamera (X%, Y%, W%, H%)</label>
+      <div class="row-4">
+        <input type="number" step="0.5" id="camVpX" value="0" title="Left (%)" />
+        <input type="number" step="0.5" id="camVpY" value="0" title="Top (%)" />
+        <input type="number" step="0.5" id="camVpW" value="100" title="Width (%)" />
+        <input type="number" step="0.5" id="camVpH" value="100" title="Height (%)" />
+      </div>
+    </div>
+    <div id="obsStatusBadge" class="status-box">
+      Layar kamera otomatis menyesuaikan ukuran lubang transparan frame.
+    </div>
+    <button id="clearObsOverlayBtn">Reset Frame Extended</button>
+  </div>
+
+  <!-- PANEL TENGAH: PROGRAM MONITOR -->
+  <div class="stage-wrapper">
+    <div class="stage-header">
+      <span>PROGRAM MONITOR (LIVE PREVIEW)</span>
+      <span id="statusText">Siap digunakan</span>
+    </div>
+
+    <div class="monitor-box" id="monitorBox">
+      <video id="videoEl" autoplay playsinline muted></video>
+      <div id="obsSlotsLayer" class="obs-slots-layer"></div>
+      <img id="obsOverlayEl" class="obs-overlay-img" alt="Frame Overlay" />
+
+      <!-- HUD STATUS & PROGRES SLOT DI SUDUT KANAN ATAS -->
+      <div id="extendedHudBar" class="extended-hud-bar">
+        <div class="hud-status-pill">
+          <span id="hudLiveDot" class="hud-dot-live"></span>
+          <span id="hudStatusLabel">SIAP FOTO</span>
+        </div>
+        <div id="hudShotDots" class="hud-shot-dots"></div>
+      </div>
+
+      <!-- TIMER HITUNG MUNDUR DI TENGAH AREA KAMERA -->
+      <div id="countdownEl" class="countdown-badge">
+        <div class="timer-ring-wrap">
+          <svg class="timer-ring-svg" viewBox="0 0 144 144">
+            <circle class="timer-ring-bg" cx="72" cy="72" r="65"></circle>
+            <circle id="timerRingFg" class="timer-ring-fg" cx="72" cy="72" r="65"></circle>
+          </svg>
+          <span id="timerNumberText" class="timer-number-text">3</span>
+        </div>
+        <div id="timerCaptionPill" class="timer-caption-pill">POSE FOTO 1 / 1</div>
+      </div>
+
+      <!-- INDIKATOR GAMBAR SUDAH TERCAPTURE DI TENGAH AREA KAMERA -->
+      <div id="captureIndicatorEl" class="capture-indicator">
+        <div class="capture-card">
+          <div class="capture-check-icon">✓</div>
+          <img id="captureMiniThumb" class="capture-thumb-mini" alt="Hasil Jepretan" />
+          <div>
+            <div id="captureTitleText" class="capture-title">TERCAPTURE!</div>
+            <div id="captureSubText" class="capture-sub">Foto 1 dari 1 berhasil tersimpan</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHOWCASE HASIL FOTO AKHIR DI EXTENDED SCREEN -->
+      <div id="extendedResultOverlay" class="extended-result-overlay">
+        <div class="result-banner-badge">
+          <span>✓</span>
+          <span id="resultBannerText">HASIL FOTO SESI INI — TERSIMPAN</span>
+        </div>
+        <div class="result-main-frame-wrap">
+          <img id="extendedFinalResultImg" alt="Hasil Foto Berbingkai" />
+        </div>
+        <div id="extendedResultThumbs" class="result-thumbs-strip"></div>
+      </div>
+
+      <div id="flashEl" class="flash-screen"></div>
+    </div>
+
+    <div class="controls-bar" style="display:flex; gap:10px; margin-top:14px; width:100%; max-width:850px; align-items:center;">
+      <div style="width:105px;">
+        <label>Countdown (dtk)</label>
+        <input type="number" id="countdownSec" value="3" min="1" max="15" />
+      </div>
+      <div style="width:105px;">
+        <label>Jeda Foto (dtk)</label>
+        <input type="number" id="intervalSec" value="2" min="1" max="10" />
+      </div>
+      <div style="width:150px;">
+        <label>Filter Warna</label>
+        <select id="filterSelect">
+          <option value="none">Normal</option>
+          <option value="contrast(1.1) saturate(1.15)">Vibrant Event</option>
+          <option value="grayscale(1) contrast(1.2)">Black & White</option>
+          <option value="sepia(0.35) contrast(1.05)">Warm Vintage</option>
+        </select>
+      </div>
+      <button class="success" id="startSessionBtn" style="font-size:14px; padding:13px; margin-top:14px;">MULAI SESI FOTO (1 FOTO)</button>
+      <button id="resetLiveBtn" style="max-width:150px; padding:13px; margin-top:14px;">Kembali ke Live</button>
+    </div>
+  </div>
+
+  <!-- PANEL KANAN: FORMAT KERTAS, PREVIEW BESAR, PRINT & SIMPAN USB FLASHDISK -->
+  <div class="panel">
+    <h2>4. Format Kertas & Print Settings</h2>
+    <div id="printerStatusBadge" class="status-box">Mendeteksi printer Windows...</div>
+    <div>
+      <label>Pilih Printer Aktif</label>
+      <div style="display:flex; gap:6px;">
+        <select id="printerSelect"></select>
+        <button id="refreshPrinterBtn" style="width:82px;">Refresh</button>
+      </div>
+    </div>
+
+    <div>
+      <label>Format Kertas Photobooth / Photocard</label>
+      <select id="paperFormatSelect">
+        <option value="4R_L">4R Landscape — 15.2 × 10.2 cm (6×4")</option>
+        <option value="4R_P">4R Portrait — 10.2 × 15.2 cm (4×6" Standar)</option>
+        <option value="2R_STRIP">2R Photostrip — 5.1 × 15.2 cm (2×6" Strip)</option>
+        <option value="PHOTOCARD">Photocard K-Pop / B8 — 5.5 × 8.5 cm</option>
+        <option value="3R_P">3R Portrait — 8.9 × 12.7 cm (3.5×5")</option>
+        <option value="5R_P">5R Portrait — 12.7 × 17.8 cm (5×7")</option>
+        <option value="SQUARE">Square Instax — 10.2 × 10.2 cm (4×4")</option>
+        <option value="A4_P">A4 Photo Paper — 21.0 × 29.7 cm</option>
+        <option value="CUSTOM">Custom Ukuran Kertas (cm)...</option>
+      </select>
+    </div>
+
+    <div id="customPaperInputs" class="row" style="display:none;">
+      <div>
+        <label>Lebar Kertas (cm)</label>
+        <input type="number" id="customPaperW" value="15.2" step="0.1" min="2" max="50" />
+      </div>
+      <div>
+        <label>Tinggi Kertas (cm)</label>
+        <input type="number" id="customPaperH" value="10.2" step="0.1" min="2" max="50" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Penyesuaian ke Kertas</label>
+        <select id="paperFitMode">
+          <option value="full_bleed_smart" selected>Full-Bleed Penuh Kertas (Anti-Potong Frame)</option>
+          <option value="cover_crop">Full-Bleed Crop Tepi (Potong Rasio)</option>
+          <option value="contain">Fit Utuh (Sisakan Margin)</option>
+          <option value="twin_2up">2-Up Twin Strip (2× di Kertas)</option>
+          <option value="grid_4up">Grid 4-Up (4 Kartu / Lembar)</option>
+        </select>
+      </div>
+      <div>
+        <label>Warna Dasar Area Non-Foto</label>
+        <select id="canvasBaseColorSelect">
+          <option value="auto" selected>Otomatis Warna Frame</option>
+          <option value="#000000">Hitam (#000000)</option>
+          <option value="#ffffff">Putih (#FFFFFF)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Jumlah Print (Copies)</label>
+        <input type="number" id="printCopies" value="1" min="1" max="10" />
+      </div>
+      <div>
+        <label>Aksi Setelah Sesi Selesai</label>
+        <select id="afterSessionAction">
+          <option value="preview_modal">Buka Preview Kertas</option>
+          <option value="direct_print">Langsung Cetak Otomatis</option>
+          <option value="manual_only">Manual (Jangan Print)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="checkbox-row">
+      <input type="checkbox" id="cutGuideToggle" />
+      <span>Tampilkan garis bantu potong (Cut Guide)</span>
+    </div>
+
+    <h2>5. Hasil Frame Lengkap (Siap Cetak)</h2>
+    <div class="paper-stage" id="paperStageBox" title="Klik untuk memperbesar preview">
+      <canvas id="paperPreviewCanvas" width="1795" height="1205"></canvas>
+      <div id="paperDimLabel" class="paper-dim-tag">4R Landscape (6×4") • 15.2 × 10.2 cm (1795×1205 px)</div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1.2fr 1fr; gap:6px;">
+      <button id="zoomPreviewBtn">🔍 Perbesar</button>
+      <button class="primary" id="printBtn">Print Sekarang</button>
+      <button id="downloadBtn">Simpan JPG</button>
+    </div>
+
+    <h2>6. Simpan ke USB Flashdisk (File Explorer)</h2>
+    <div id="usbStatusBadge" class="status-box">
+      Belum ada folder USB dipilih. Colokkan flashdisk lalu pilih atau tarik foldernya dari File Explorer.
+    </div>
+    <button class="warning" id="pickUsbFolderBtn">Pilih Folder Flashdisk (Buka File Explorer)</button>
+    <div id="usbDropZone" class="usb-drop-zone" title="Tarik folder dari File Explorer Windows ke sini">
+      📂 Tarik (Drag & Drop) folder dari USB Flashdisk di File Explorer ke kotak ini
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="usbAutoSaveToggle" checked />
+      <span>Auto-save ke USB setiap sesi foto selesai</span>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="usbSubfolderToggle" />
+      <span>Buat subfolder baru per sesi (Sesi_YYYYMMDD_HHMMSS)</span>
+    </div>
+    <div>
+      <label>File yang Disimpan ke Flashdisk</label>
+      <select id="usbSaveContentSelect">
+        <option value="both" selected>Hasil Frame Cetak + Semua Foto Satuan</option>
+        <option value="final_only">Hanya Hasil Frame Lengkap (Siap Cetak)</option>
+        <option value="raw_only">Hanya Foto Satuan (Tanpa Frame)</option>
+      </select>
+    </div>
+    <div class="row">
+      <button class="success" id="saveUsbNowBtn" disabled>Simpan ke USB Sekarang</button>
+      <button id="clearUsbFolderBtn">Putus Folder USB</button>
+    </div>
+
+    <div id="thumbsContainer" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;"></div>
+  </div>
+</div>
+
+<!-- MODAL SESI PRINTING -->
+<div id="printSessionModal" class="print-modal-backdrop">
+  <div class="print-modal-card">
+    <div class="print-modal-preview-area">
+      <img id="modalPaperPreviewImg" alt="Preview Kertas Cetak" />
+      <div id="modalPaperDimLabel" class="paper-dim-tag" style="margin-top:12px;">
+        4R Landscape (6×4") • 15.2 × 10.2 cm
+      </div>
+    </div>
+    <div class="print-modal-controls">
+      <h2 style="font-size:13px; color:#f8fafc;">Sesi Printing — Konfirmasi Kertas</h2>
+      <p style="font-size:11.5px; color:var(--muted); line-height:1.45;">
+        Periksa ukuran kertas dan tata letak di sebelah kiri sebelum mengirim ke printer.
+      </p>
+      <div>
+        <label>Format Kertas</label>
+        <select id="modalPaperFormatSelect"></select>
+      </div>
+      <div>
+        <label>Penyesuaian ke Kertas</label>
+        <select id="modalPaperFitMode">
+          <option value="full_bleed_smart">Full-Bleed Penuh Kertas (Anti-Potong Frame)</option>
+          <option value="cover_crop">Full-Bleed Crop Tepi (Potong Rasio)</option>
+          <option value="contain">Fit Utuh (Sisakan Margin)</option>
+          <option value="twin_2up">2-Up Twin Strip (2× di Kertas)</option>
+          <option value="grid_4up">Grid 4-Up (4 Kartu / Lembar)</option>
+        </select>
+      </div>
+      <div>
+        <label>Printer Tujuan</label>
+        <select id="modalPrinterSelect"></select>
+      </div>
+      <div>
+        <label>Jumlah Print (Copies)</label>
+        <input type="number" id="modalPrintCopies" value="1" min="1" max="10" />
+      </div>
+      <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
+        <button class="success" id="confirmPrintNowBtn" style="padding:12px; font-size:13px;">
+          CETAK SEKARANG KE PRINTER
+        </button>
+        <button id="closePrintModalBtn">Tutup / Kembali</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ZOOM PREVIEW BESAR -->
+<div id="zoomPreviewModal" class="zoom-modal-backdrop">
+  <img id="zoomPreviewImg" alt="Zoom Preview Hasil Frame" />
+  <div style="display:flex; align-items:center; gap:12px;">
+    <span id="zoomPreviewDimLabel" class="paper-dim-tag" style="margin-top:0;"></span>
+    <button id="closeZoomModalBtn" style="width:auto; padding:7px 16px;">Tutup Preview (Esc)</button>
+  </div>
+</div>
+
+<button id="fullscreenDisplayBtn">Fullscreen Layar Tamu (F11)</button>
+<div id="printArea"><img id="printImg" alt="Print Output" /></div>
+
+<script>
+(() => {
+  const APP_VERSION = 'v17_large_preview_strict_usb';
+  const isDisplayMode = new URLSearchParams(window.location.search).get('mode') === 'display';
+  if (isDisplayMode) document.body.classList.add('display-mode');
+
+  const channel = new BroadcastChannel('localbooth_paper_v17');
+  const videoEl = document.getElementById('videoEl');
+  const obsSlotsLayer = document.getElementById('obsSlotsLayer');
+  const obsOverlayEl = document.getElementById('obsOverlayEl');
+  const countdownEl = document.getElementById('countdownEl');
+  const timerRingFg = document.getElementById('timerRingFg');
+  const timerNumberText = document.getElementById('timerNumberText');
+  const timerCaptionPill = document.getElementById('timerCaptionPill');
+  const captureIndicatorEl = document.getElementById('captureIndicatorEl');
+  const captureMiniThumb = document.getElementById('captureMiniThumb');
+  const captureTitleText = document.getElementById('captureTitleText');
+  const captureSubText = document.getElementById('captureSubText');
+  const extendedResultOverlay = document.getElementById('extendedResultOverlay');
+  const extendedFinalResultImg = document.getElementById('extendedFinalResultImg');
+  const extendedResultThumbs = document.getElementById('extendedResultThumbs');
+  const resultBannerText = document.getElementById('resultBannerText');
+  const extendedHudBar = document.getElementById('extendedHudBar');
+  const hudLiveDot = document.getElementById('hudLiveDot');
+  const hudStatusLabel = document.getElementById('hudStatusLabel');
+  const hudShotDots = document.getElementById('hudShotDots');
+  const flashEl = document.getElementById('flashEl');
+
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 65;
+
+  const rawFrameCanvas = document.createElement('canvas');
+  rawFrameCanvas.width = 1795;
+  rawFrameCanvas.height = 1205;
+  const rawCtx = rawFrameCanvas.getContext('2d');
+
+  const paperPreviewCanvas = document.getElementById('paperPreviewCanvas');
+  const paperCtx = paperPreviewCanvas.getContext('2d');
+
+  const PAPER_FORMATS = {
+    '4R_L':      { label: '4R Landscape (6×4")',       wCm: 15.2, hCm: 10.2 },
+    '4R_P':      { label: '4R Portrait (4×6")',        wCm: 10.2, hCm: 15.2 },
+    '2R_STRIP':  { label: '2R Photostrip (2×6")',      wCm: 5.1,  hCm: 15.2 },
+    'PHOTOCARD': { label: 'Photocard K-Pop / B8',      wCm: 5.5,  hCm: 8.5  },
+    '3R_P':      { label: '3R Portrait (3.5×5")',      wCm: 8.9,  hCm: 12.7 },
+    '5R_P':      { label: '5R Portrait (5×7")',        wCm: 12.7, hCm: 17.8 },
+    'SQUARE':    { label: 'Square Instax (4×4")',      wCm: 10.2, hCm: 10.2 },
+    'A4_P':      { label: 'A4 Photo Paper',            wCm: 21.0, hCm: 29.7 }
+  };
+
+  let slots = [{ label: 'Spot #1 (Full)', x: 0, y: 0, w: 100, h: 100, shotIndex: 0 }];
+  let requiredShots = 1;
+  let processedPrintOverlayCanvas = null;
+  let detectedFrameBaseHex = '#000000';
+  let templateNaturalSize = { w: 1795, h: 1205 };
+  let lastDetectedPrintBoxes = [];
+  let lastCapturedCanvases = [];
+
+  let activeDisplayOverlayUrl = '';
+  let activeDisplaySlots = [];
+  let lastDetectedObsBoxes = [];
+  let customObsOverlaySet = false;
+  let capturedShotUrls = [];
+  let cameraViewport = { x: 0, y: 0, w: 100, h: 100 };
+  let currentActiveShotIdx = 0;
+  let captureHideTimer = null;
+
+  let usbDirectoryHandle = null;
+  let currentDeviceId = '';
+  let simInterval = null;
+  let hasBackendPrinterApi = false;
+
+  let hardwareCameraState = {
+    backendOnline: false,
+    digicamcontrolInstalled: false,
+    wiaCameras: []
+  };
+
+  function broadcastToExtended(msg) {
+    const packet = { ...msg, version: APP_VERSION, ts: Date.now() };
+    channel.postMessage(packet);
+    try {
+      const lightPacket = { ...packet };
+      delete lightPacket.finalResultUrl;
+      delete lightPacket.overlayUrl;
+      localStorage.setItem('localbooth_live_event_v17', JSON.stringify(lightPacket));
+    } catch (_) {}
+  }
+
+  // --- DETEKSI WARNA DASAR FRAME ---
+  function detectFrameBaseColor(canvas) {
+    try {
+      const sw = Math.min(200, canvas.width);
+      const sh = Math.min(200, canvas.height);
+      const probe = document.createElement('canvas');
+      probe.width = sw;
+      probe.height = sh;
+      const pCtx = probe.getContext('2d');
+      pCtx.drawImage(canvas, 0, 0, sw, sh);
+      const data = pCtx.getImageData(0, 0, sw, sh).data;
+
+      let rSum = 0, gSum = 0, bSum = 0, count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 200) {
+          rSum += data[i];
+          gSum += data[i + 1];
+          bSum += data[i + 2];
+          count++;
+        }
+      }
+      if (count === 0) return '#000000';
+      const avgLum = (0.299 * (rSum / count)) + (0.587 * (gSum / count)) + (0.114 * (bSum / count));
+      return avgLum < 128 ? '#000000' : '#ffffff';
+    } catch (_) {
+      return '#000000';
+    }
+  }
+
+  function getEffectiveBaseColor() {
+    const mode = document.getElementById('canvasBaseColorSelect')?.value || 'auto';
+    if (mode === '#000000' || mode === '#ffffff') return mode;
+    return detectedFrameBaseHex;
+  }
+
+  // --- DETEKSI & SHUTTER FISIK KAMERA USB (STRICT — TANPA SCREENSHOT) ---
+  function setCaptureEngineStatus(msg, type = '') {
+    const badge = document.getElementById('captureEngineBadge');
+    if (!badge) return;
+    badge.textContent = msg;
+    badge.className = 'status-box ' + type;
+  }
+
+  async function detectHardwareCameraCapabilities() {
+    try {
+      const resp = await fetch('/api/camera/status');
+      if (!resp.ok) throw new Error('Server lokal tidak merespons');
+      const data = await resp.json();
+      hardwareCameraState.backendOnline = true;
+      hardwareCameraState.digicamcontrolInstalled = !!data.digicamcontrolInstalled;
+      hardwareCameraState.wiaCameras = data.wiaCameras || [];
+
+      const bridges = [];
+      if (hardwareCameraState.digicamcontrolInstalled) bridges.push('digiCamControl (Shutter DSLR USB)');
+      if (hardwareCameraState.wiaCameras.length > 0) {
+        bridges.push(`Windows WIA (${hardwareCameraState.wiaCameras.join(', ')})`);
+      }
+
+      if (bridges.length > 0) {
+        setCaptureEngineStatus(
+          `Siap Memotret Langsung dari Kamera: ${bridges.join(' + ')}`,
+          'ok'
+        );
+      } else {
+        setCaptureEngineStatus(
+          'Server aktif, tetapi kamera USB belum terdeteksi. Hubungkan kabel USB kamera (mode PTP/MTP) atau instal digiCamControl lalu klik "Cek Kamera USB".',
+          'err'
+        );
+      }
+    } catch (_) {
+      hardwareCameraState.backendOnline = false;
+      setCaptureEngineStatus(
+        'Server Python belum berjalan! Jalankan "python server.py" lalu buka http://localhost:8080 agar shutter fisik kamera bisa dipicu.',
+        'err'
+      );
+    }
+  }
+
+  function loadImageFromUrl(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Gagal memuat file gambar asli dari kamera.'));
+      img.src = url;
+    });
+  }
+
+  function renderSourceToCanvas(sourceImgOrBitmap, mirror, filter) {
+    const w = sourceImgOrBitmap.width || sourceImgOrBitmap.naturalWidth || 1920;
+    const h = sourceImgOrBitmap.height || sourceImgOrBitmap.naturalHeight || 1080;
+    const temp = document.createElement('canvas');
+    temp.width = w;
+    temp.height = h;
+    const tCtx = temp.getContext('2d');
+    tCtx.filter = filter || 'none';
+    if (mirror) {
+      tCtx.translate(w, 0);
+      tCtx.scale(-1, 1);
+    }
+    tCtx.drawImage(sourceImgOrBitmap, 0, 0, w, h);
+    return temp;
+  }
+
+  async function captureViaBackendDslr(engineName, mirror, filter) {
+    const resp = await fetch('/api/camera/capture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ engine: engineName })
+    });
+    const res = await resp.json();
+    if (!resp.ok || !res.ok || !res.image) {
+      throw new Error(
+        res.message ||
+        'Gagal memicu shutter fisik kamera USB. Pastikan kabel USB kamera terpasang (bukan hanya HDMI) dan server.py aktif.'
+      );
+    }
+    const img = await loadImageFromUrl(res.image);
+    const canvas = renderSourceToCanvas(img, mirror, filter);
+    return {
+      canvas,
+      sourceLabel: `Foto Asli Kamera USB (${res.engineUsed.toUpperCase()}) • ${canvas.width}×${canvas.height} px`
+    };
+  }
+
+  async function captureViaHardwareImageCapture(mirror, filter) {
+    if (currentDeviceId === 'simulated') {
+      throw new Error('Mode Simulasi tidak memiliki sensor ImageCapture fisik.');
+    }
+    const stream = videoEl.srcObject;
+    const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+    if (!track || typeof window.ImageCapture !== 'function') {
+      throw new Error('Driver perangkat ini tidak mendukung ImageCapture.takePhoto().');
+    }
+    const imageCapture = new window.ImageCapture(track);
+    const photoBlob = await imageCapture.takePhoto();
+    const bitmap = await createImageBitmap(photoBlob);
+    const canvas = renderSourceToCanvas(bitmap, mirror, filter);
+    bitmap.close();
+    return {
+      canvas,
+      sourceLabel: `UVC Still Sensor (takePhoto) • ${canvas.width}×${canvas.height} px`
+    };
+  }
+
+  async function captureViaGrabFrame(mirror, filter) {
+    if (currentDeviceId === 'simulated') {
+      const fallbackCanvas = captureFrameFromVideo(mirror, filter);
+      return {
+        canvas: fallbackCanvas,
+        sourceLabel: `Simulasi Video Frame • ${fallbackCanvas.width}×${fallbackCanvas.height} px`
+      };
+    }
+    const stream = videoEl.srcObject;
+    const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+    if (track && typeof window.ImageCapture === 'function') {
+      const imageCapture = new window.ImageCapture(track);
+      const bitmap = await imageCapture.grabFrame();
+      const canvas = renderSourceToCanvas(bitmap, mirror, filter);
+      bitmap.close();
+      return {
+        canvas,
+        sourceLabel: `Mode Darurat Grab Frame Video • ${canvas.width}×${canvas.height} px`
+      };
+    }
+    const fallbackCanvas = captureFrameFromVideo(mirror, filter);
+    return {
+      canvas: fallbackCanvas,
+      sourceLabel: `Mode Darurat Grab Frame Video • ${fallbackCanvas.width}×${fallbackCanvas.height} px`
+    };
+  }
+
+  async function captureRealCameraPhoto(mirror, filter) {
+    const selectedEngine = document.getElementById('captureEngineSelect')?.value || 'strict_usb_auto';
+
+    if (selectedEngine === 'grab_frame') {
+      return await captureViaGrabFrame(mirror, filter);
+    }
+
+    if (selectedEngine === 'image_capture') {
+      return await captureViaHardwareImageCapture(mirror, filter);
+    }
+
+    return await captureViaBackendDslr(selectedEngine, mirror, filter);
+  }
+
+  // --- USB FLASHDISK FILE EXPLORER ACCESS & EXPORT ---
+  function setUsbStatus(msg, type = '') {
+    const badge = document.getElementById('usbStatusBadge');
+    if (!badge) return;
+    badge.textContent = msg;
+    badge.className = 'status-box ' + type;
+  }
+
+  function updateUsbButtonsState() {
+    const saveBtn = document.getElementById('saveUsbNowBtn');
+    if (saveBtn) saveBtn.disabled = !usbDirectoryHandle;
+  }
+
+  async function verifyUsbReadWritePermission(dirHandle) {
+    if (!dirHandle) return false;
+    try {
+      const opts = { mode: 'readwrite' };
+      if ((await dirHandle.queryPermission(opts)) === 'granted') return true;
+      if ((await dirHandle.requestPermission(opts)) === 'granted') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  async function bindUsbDirectoryHandle(dirHandle) {
+    if (!dirHandle || dirHandle.kind !== 'directory') {
+      setUsbStatus('Objek yang dipilih bukan folder. Pilih folder di dalam USB flashdisk.', 'err');
+      return;
+    }
+    const allowed = await verifyUsbReadWritePermission(dirHandle);
+    if (!allowed) {
+      setUsbStatus(`Izin tulis ditolak untuk folder "${dirHandle.name}". Coba pilih ulang folder USB.`, 'err');
+      return;
+    }
+    usbDirectoryHandle = dirHandle;
+    updateUsbButtonsState();
+    setUsbStatus(`Terhubung ke folder USB: "${dirHandle.name}" • Siap menyimpan otomatis.`, 'ok');
+  }
+
+  async function pickUsbFolderViaExplorer() {
+    if (!window.showDirectoryPicker) {
+      setUsbStatus('Browser ini tidak mendukung File System Access API. Gunakan Google Chrome / Microsoft Edge terbaru.', 'err');
+      return;
+    }
+    try {
+      const handle = await window.showDirectoryPicker({
+        id: 'localbooth-usb-export',
+        mode: 'readwrite',
+        startIn: 'desktop'
+      });
+      await bindUsbDirectoryHandle(handle);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      if (err.name === 'SecurityError') {
+        setUsbStatus(
+          'Chrome membatasi akses langsung ke root drive (misal E:\\). Buka flashdisk Anda dan pilih/buat subfolder di dalamnya (misal E:\\Photobooth).',
+          'err'
+        );
+      } else {
+        setUsbStatus(`Gagal membuka folder USB (${err.name}): ${err.message}`, 'err');
+      }
+    }
+  }
+
+  function canvasToJpegBlob(canvas, quality = 0.95) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Gagal mengonversi kanvas ke JPG.'));
+      }, 'image/jpeg', quality);
+    });
+  }
+
+  async function writeBlobToFolder(dirHandle, fileName, blob) {
+    const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+  }
+
+  function getSessionTimestampString() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return (
+      `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_` +
+      `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+    );
+  }
+
+  async function saveSessionToUsbFlashdisk(isAuto = false) {
+    if (!usbDirectoryHandle) {
+      if (!isAuto) {
+        alert('Folder USB Flashdisk belum dipilih! Klik "Pilih Folder Flashdisk (Buka File Explorer)" terlebih dahulu.');
+      }
+      return false;
+    }
+
+    const saveBtn = document.getElementById('saveUsbNowBtn');
+    const statusText = document.getElementById('statusText');
+    const contentMode = document.getElementById('usbSaveContentSelect')?.value || 'both';
+    const useSubfolder = document.getElementById('usbSubfolderToggle')?.checked || false;
+
+    try {
+      const allowed = await verifyUsbReadWritePermission(usbDirectoryHandle);
+      if (!allowed) {
+        setUsbStatus(`Izin akses ke folder "${usbDirectoryHandle.name}" terputus. Pilih ulang folder USB.`, 'err');
+        return false;
+      }
+
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'MENYIMPAN KE USB...';
+      }
+      setUsbStatus(`Menyimpan file ke folder USB "${usbDirectoryHandle.name}"...`);
+
+      const stamp = getSessionTimestampString();
+      let targetDir = usbDirectoryHandle;
+      if (useSubfolder) {
+        targetDir = await usbDirectoryHandle.getDirectoryHandle(`Sesi_${stamp}`, { create: true });
+      }
+
+      let savedFilesCount = 0;
+
+      if (contentMode === 'both' || contentMode === 'final_only') {
+        renderPaperSheet();
+        const finalBlob = await canvasToJpegBlob(paperPreviewCanvas, 0.95);
+        await writeBlobToFolder(targetDir, `Photobooth_${stamp}_CETAK.jpg`, finalBlob);
+        savedFilesCount++;
+      }
+
+      if ((contentMode === 'both' || contentMode === 'raw_only') && lastCapturedCanvases.length > 0) {
+        for (let i = 0; i < lastCapturedCanvases.length; i++) {
+          const rawBlob = await canvasToJpegBlob(lastCapturedCanvases[i], 0.95);
+          await writeBlobToFolder(targetDir, `Photobooth_${stamp}_Foto_${i + 1}.jpg`, rawBlob);
+          savedFilesCount++;
+        }
+      }
+
+      const folderLabel = useSubfolder ? `${usbDirectoryHandle.name}/Sesi_${stamp}` : usbDirectoryHandle.name;
+      setUsbStatus(`Berhasil! ${savedFilesCount} file JPG tersimpan ke USB (${folderLabel}).`, 'ok');
+      if (statusText) {
+        statusText.textContent = `Tersimpan ${savedFilesCount} file ke USB (${folderLabel}).`;
+      }
+      return true;
+    } catch (err) {
+      setUsbStatus(
+        `Gagal menulis ke USB (${err.name}): Pastikan flashdisk tidak dicabut dan tidak write-protected.`,
+        'err'
+      );
+      return false;
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = !usbDirectoryHandle;
+        saveBtn.textContent = 'Simpan ke USB Sekarang';
+      }
+    }
+  }
+
+  // --- HUD TIMER, CAPTURE INDICATOR & RESULT SHOWCASE HELPERS ---
+  function setExtendedHudVisibility(visible) {
+    if (!extendedHudBar) return;
+    if (visible) extendedHudBar.classList.remove('hidden');
+    else extendedHudBar.classList.add('hidden');
+  }
+
+  function updateHudProgressDots(totalShots, capturedCount, activeShotNumber = 0) {
+    if (!hudShotDots) return;
+    const total = Math.max(1, totalShots || 1);
+    let html = '';
+    for (let i = 1; i <= total; i++) {
+      if (i <= capturedCount) {
+        html += `<span class="shot-pip done" title="Foto #${i} Tercapture">✓</span>`;
+      } else if (i === activeShotNumber) {
+        html += `<span class="shot-pip active" title="Sedang Foto #${i}">${i}</span>`;
+      } else {
+        html += `<span class="shot-pip" title="Foto #${i}">${i}</span>`;
+      }
+    }
+    hudShotDots.innerHTML = html;
+  }
+
+  function showTimerOverlay(value, total, caption, isInterval = false) {
+    hideCaptureIndicator();
+    hideExtendedResultOverlay();
+    countdownEl.style.display = 'flex';
+    timerNumberText.textContent = value;
+    timerCaptionPill.textContent = caption;
+
+    const ratio = Math.max(0, Math.min(1, value / Math.max(1, total)));
+    timerRingFg.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+    timerRingFg.style.stroke = isInterval ? '#38bdf8' : (value <= 1 ? '#ef4444' : '#f59e0b');
+
+    if (hudLiveDot) hudLiveDot.classList.add('counting');
+    if (hudStatusLabel) hudStatusLabel.textContent = `${caption} (${value}d)`;
+  }
+
+  function hideTimerOverlay() {
+    countdownEl.style.display = 'none';
+    if (hudLiveDot) hudLiveDot.classList.remove('counting');
+  }
+
+  function showCaptureIndicator(shotNum, totalShots, thumbUrl, autoHideMs = 1400) {
+    hideTimerOverlay();
+    if (captureHideTimer) {
+      clearTimeout(captureHideTimer);
+      captureHideTimer = null;
+    }
+
+    if (thumbUrl) {
+      captureMiniThumb.src = thumbUrl;
+      captureMiniThumb.style.display = 'block';
+    } else {
+      captureMiniThumb.style.display = 'none';
+    }
+
+    captureTitleText.textContent = `TERCAPTURE! (${shotNum}/${totalShots})`;
+    captureSubText.textContent = shotNum < totalShots
+      ? `Foto #${shotNum} tersimpan • Bersiap untuk foto #${shotNum + 1}`
+      : `Semua ${totalShots} foto berhasil tersimpan!`;
+
+    captureIndicatorEl.classList.remove('show');
+    void captureIndicatorEl.offsetWidth;
+    captureIndicatorEl.classList.add('show');
+
+    if (hudStatusLabel) hudStatusLabel.textContent = `TERCAPTURE ✓ (${shotNum}/${totalShots})`;
+    updateHudProgressDots(totalShots, shotNum, 0);
+
+    if (autoHideMs > 0) {
+      captureHideTimer = setTimeout(() => {
+        hideCaptureIndicator();
+      }, autoHideMs);
+    }
+  }
+
+  function hideCaptureIndicator() {
+    if (captureHideTimer) {
+      clearTimeout(captureHideTimer);
+      captureHideTimer = null;
+    }
+    captureIndicatorEl.classList.remove('show');
+  }
+
+  function showExtendedResultOverlay(finalResultUrl, shotUrls = [], totalShots = 1) {
+    if (!extendedResultOverlay || !finalResultUrl) return;
+    hideTimerOverlay();
+    hideCaptureIndicator();
+
+    extendedFinalResultImg.src = finalResultUrl;
+    if (resultBannerText) {
+      resultBannerText.textContent = `HASIL FOTO SESI INI (${totalShots} FOTO) — TERSIMPAN ✓`;
+    }
+    if (extendedResultThumbs) {
+      if (shotUrls && shotUrls.length > 1) {
+        extendedResultThumbs.innerHTML = shotUrls.map((u, idx) =>
+          `<img src="${u}" alt="Foto #${idx + 1}" />`
+        ).join('');
+        extendedResultThumbs.style.display = 'flex';
+      } else {
+        extendedResultThumbs.innerHTML = '';
+        extendedResultThumbs.style.display = 'none';
+      }
+    }
+    extendedResultOverlay.classList.add('open');
+  }
+
+  function hideExtendedResultOverlay() {
+    if (!extendedResultOverlay) return;
+    extendedResultOverlay.classList.remove('open');
+  }
+
+  function playTone(freq, durationMs, type = 'sine') {
+    const soundEl = document.getElementById('soundToggle');
+    if (soundEl && !soundEl.checked) return;
+    try {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationMs / 1000);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + durationMs / 1000);
+    } catch (_) {}
+  }
+
+  function playShutterSound() {
+    playTone(1200, 70, 'triangle');
+    setTimeout(() => playTone(600, 110, 'sawtooth'), 60);
+  }
+
+  // --- AUTO-ADJUST LAYAR KAMERA & POSISI TIMER TENGAH ---
+  function applyCameraViewport(vp) {
+    const box = vp || { x: 0, y: 0, w: 100, h: 100 };
+    videoEl.style.left = `${box.x}%`;
+    videoEl.style.top = `${box.y}%`;
+    videoEl.style.width = `${box.w}%`;
+    videoEl.style.height = `${box.h}%`;
+    videoEl.style.objectFit = 'cover';
+
+    countdownEl.style.left = `${box.x}%`;
+    countdownEl.style.top = `${box.y}%`;
+    countdownEl.style.width = `${box.w}%`;
+    countdownEl.style.height = `${box.h}%`;
+
+    captureIndicatorEl.style.left = `${box.x}%`;
+    captureIndicatorEl.style.top = `${box.y}%`;
+    captureIndicatorEl.style.width = `${box.w}%`;
+    captureIndicatorEl.style.height = `${box.h}%`;
+  }
+
+  function setCameraViewportInputs(vp) {
+    cameraViewport = {
+      x: Number(vp.x.toFixed(2)),
+      y: Number(vp.y.toFixed(2)),
+      w: Number(vp.w.toFixed(2)),
+      h: Number(vp.h.toFixed(2))
+    };
+    const inX = document.getElementById('camVpX');
+    const inY = document.getElementById('camVpY');
+    const inW = document.getElementById('camVpW');
+    const inH = document.getElementById('camVpH');
+    if (inX) inX.value = cameraViewport.x;
+    if (inY) inY.value = cameraViewport.y;
+    if (inW) inW.value = cameraViewport.w;
+    if (inH) inH.value = cameraViewport.h;
+    applyCameraViewport(cameraViewport);
+  }
+
+  function computeBoundingBox(boxes) {
+    if (!boxes || boxes.length === 0) return { x: 0, y: 0, w: 100, h: 100 };
+    const minX = Math.min(...boxes.map(b => b.x));
+    const minY = Math.min(...boxes.map(b => b.y));
+    const maxX = Math.max(...boxes.map(b => b.x + b.w));
+    const maxY = Math.max(...boxes.map(b => b.y + b.h));
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  }
+
+  function recalculateAutoCameraViewport() {
+    const mode = document.getElementById('cameraAutoFitMode')?.value || 'auto';
+    const sourceBoxes = customObsOverlaySet ? lastDetectedObsBoxes : lastDetectedPrintBoxes;
+    const badge = document.getElementById('obsStatusBadge');
+
+    if (mode === 'fullscreen' || !sourceBoxes || sourceBoxes.length === 0) {
+      setCameraViewportInputs({ x: 0, y: 0, w: 100, h: 100 });
+      if (customObsOverlaySet) {
+        activeDisplaySlots = (sourceBoxes || []).map((b, i) => ({ ...b, shotIndex: i }));
+      }
+      if (badge && sourceBoxes && sourceBoxes.length > 0 && mode === 'fullscreen') {
+        badge.textContent = 'Layar kamera mode Penuh 100% Monitor.';
+        badge.className = 'status-box';
+      }
+      syncAllToExtendedDisplay();
+      return;
+    }
+
+    const byAreaDesc = [...sourceBoxes].sort((a, b) => (b.w * b.h) - (a.w * a.h));
+    const largest = byAreaDesc[0];
+    const largestArea = largest.w * largest.h;
+    const secondArea = byAreaDesc.length > 1 ? (byAreaDesc[1].w * byAreaDesc[1].h) : 0;
+    const hasDominantLiveWindow = (
+      largestArea >= 1200 && (byAreaDesc.length === 1 || largestArea >= secondArea * 1.6)
+    );
+
+    if (mode === 'active_spot') {
+      const candidateSlots = hasDominantLiveWindow
+        ? sourceBoxes.filter(b => b !== largest).sort((a, b) => (Math.abs(a.y - b.y) > 5 ? a.y - b.y : a.x - b.x))
+        : sourceBoxes;
+      const target = candidateSlots[currentActiveShotIdx % candidateSlots.length] || largest;
+      setCameraViewportInputs(target);
+      if (badge) {
+        badge.textContent = `Kamera mengikuti Spot #${(currentActiveShotIdx % candidateSlots.length) + 1} (${cameraViewport.w}% × ${cameraViewport.h}%).`;
+        badge.className = 'status-box ok';
+      }
+    } else if (mode === 'bounding_all') {
+      const bound = computeBoundingBox(sourceBoxes);
+      setCameraViewportInputs(bound);
+      if (badge) {
+        badge.textContent = `Kamera menyesuaikan area gabungan spot (${cameraViewport.w}% × ${cameraViewport.h}%).`;
+        badge.className = 'status-box ok';
+      }
+    } else {
+      if (hasDominantLiveWindow) {
+        setCameraViewportInputs(largest);
+        if (customObsOverlaySet) {
+          activeDisplaySlots = sourceBoxes
+            .filter(b => b !== largest)
+            .sort((a, b) => (Math.abs(a.y - b.y) > 5 ? a.y - b.y : a.x - b.x))
+            .map((b, i) => ({ ...b, shotIndex: i }));
+        }
+        if (badge) {
+          badge.textContent = `Auto-Fit Aktif: Layar kamera pas ke lubang utama (${cameraViewport.w}% × ${cameraViewport.h}%) + ${activeDisplaySlots.length} slot thumbnail.`;
+          badge.className = 'status-box ok';
+        }
+      } else {
+        const bound = computeBoundingBox(sourceBoxes);
+        setCameraViewportInputs(bound);
+        if (customObsOverlaySet) {
+          activeDisplaySlots = sourceBoxes.map((b, i) => ({ ...b, shotIndex: i }));
+        }
+        if (badge) {
+          badge.textContent = `Auto-Fit Aktif: Layar kamera pas ke area transparan frame (${cameraViewport.w}% × ${cameraViewport.h}%).`;
+          badge.className = 'status-box ok';
+        }
+      }
+    }
+
+    syncAllToExtendedDisplay();
+  }
+
+  // --- HELPER UKURAN KERTAS AKTIF (300 DPI) & FULL-BLEED ANTI-POTONG FRAME ---
+  function getActivePaperSpec() {
+    const fmtKey = document.getElementById('paperFormatSelect')?.value || '4R_L';
+    let label = '';
+    let wCm = 15.2;
+    let hCm = 10.2;
+
+    if (fmtKey === 'CUSTOM') {
+      wCm = Math.max(2, Number(document.getElementById('customPaperW')?.value) || 15.2);
+      hCm = Math.max(2, Number(document.getElementById('customPaperH')?.value) || 10.2);
+      label = `Custom (${wCm} × ${hCm} cm)`;
+    } else {
+      const spec = PAPER_FORMATS[fmtKey] || PAPER_FORMATS['4R_L'];
+      label = spec.label;
+      wCm = spec.wCm;
+      hCm = spec.hCm;
+    }
+
+    const pxW = Math.max(200, Math.round((wCm / 2.54) * 300));
+    const pxH = Math.max(200, Math.round((hCm / 2.54) * 300));
+    return { key: fmtKey, label, wCm, hCm, wMm: wCm * 10, hMm: hCm * 10, pxW, pxH };
+  }
+
+  function renderFullBleedUncropped(targetCtx, bx, by, bw, bh) {
+    const baseColor = getEffectiveBaseColor();
+    targetCtx.fillStyle = baseColor;
+    targetCtx.fillRect(bx, by, bw, bh);
+
+    if (lastCapturedCanvases && lastCapturedCanvases.length > 0) {
+      slots.forEach((slot) => {
+        const shotCanvas = lastCapturedCanvases[slot.shotIndex] || lastCapturedCanvases[0];
+        if (!shotCanvas) return;
+        const dx = bx + (slot.x / 100) * bw;
+        const dy = by + (slot.y / 100) * bh;
+        const dw = (slot.w / 100) * bw;
+        const dh = (slot.h / 100) * bh;
+        drawImageCover(targetCtx, shotCanvas, dx, dy, dw, dh);
+      });
+    } else {
+      targetCtx.fillStyle = '#1e293b';
+      targetCtx.fillRect(bx, by, bw, bh);
+    }
+
+    if (processedPrintOverlayCanvas) {
+      targetCtx.drawImage(processedPrintOverlayCanvas, bx, by, bw, bh);
+    }
+  }
+
+  function drawSourceIntoBox(targetCtx, source, bx, by, bw, bh, fitMode) {
+    const sw = source.width;
+    const sh = source.height;
+    if (!sw || !sh) return;
+
+    const srcRatio = sw / sh;
+    const boxRatio = bw / bh;
+
+    if (fitMode === 'cover_crop') {
+      let sx = 0, sy = 0, sWidth = sw, sHeight = sh;
+      if (srcRatio > boxRatio) {
+        sWidth = sh * boxRatio;
+        sx = (sw - sWidth) / 2;
+      } else {
+        sHeight = sw / boxRatio;
+        sy = (sh - sHeight) / 2;
+      }
+      targetCtx.drawImage(source, sx, sy, sWidth, sHeight, bx, by, bw, bh);
+    } else {
+      let dw = bw, dh = bh, dx = bx, dy = by;
+      if (srcRatio > boxRatio) {
+        dh = bw / srcRatio;
+        dy = by + (bh - dh) / 2;
+      } else {
+        dw = bh * srcRatio;
+        dx = bx + (bw - dw) / 2;
+      }
+      targetCtx.drawImage(source, 0, 0, sw, sh, dx, dy, dw, dh);
+    }
+  }
+
+  function renderPaperSheet() {
+    const spec = getActivePaperSpec();
+    const fitMode = document.getElementById('paperFitMode')?.value || 'full_bleed_smart';
+    const showCutGuide = document.getElementById('cutGuideToggle')?.checked || false;
+    const baseColor = getEffectiveBaseColor();
+
+    paperPreviewCanvas.width = spec.pxW;
+    paperPreviewCanvas.height = spec.pxH;
+
+    paperCtx.fillStyle = baseColor;
+    paperCtx.fillRect(0, 0, spec.pxW, spec.pxH);
+
+    if (fitMode === 'full_bleed_smart') {
+      renderFullBleedUncropped(paperCtx, 0, 0, spec.pxW, spec.pxH);
+    } else if (fitMode === 'twin_2up') {
+      const halfW = spec.pxW / 2;
+      renderFullBleedUncropped(paperCtx, 0, 0, halfW, spec.pxH);
+      renderFullBleedUncropped(paperCtx, halfW, 0, halfW, spec.pxH);
+
+      if (showCutGuide) {
+        paperCtx.save();
+        paperCtx.strokeStyle = '#94a3b8';
+        paperCtx.lineWidth = Math.max(2, Math.round(spec.pxW * 0.002));
+        paperCtx.setLineDash([16, 12]);
+        paperCtx.beginPath();
+        paperCtx.moveTo(halfW, 0);
+        paperCtx.lineTo(halfW, spec.pxH);
+        paperCtx.stroke();
+        paperCtx.restore();
+      }
+    } else if (fitMode === 'grid_4up') {
+      const cellW = spec.pxW / 2;
+      const cellH = spec.pxH / 2;
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          renderFullBleedUncropped(paperCtx, c * cellW, r * cellH, cellW, cellH);
+        }
+      }
+      if (showCutGuide) {
+        paperCtx.save();
+        paperCtx.strokeStyle = '#94a3b8';
+        paperCtx.lineWidth = Math.max(2, Math.round(spec.pxW * 0.002));
+        paperCtx.setLineDash([16, 12]);
+        paperCtx.beginPath();
+        paperCtx.moveTo(cellW, 0); paperCtx.lineTo(cellW, spec.pxH);
+        paperCtx.moveTo(0, cellH); paperCtx.lineTo(spec.pxW, cellH);
+        paperCtx.stroke();
+        paperCtx.restore();
+      }
+    } else {
+      drawSourceIntoBox(paperCtx, rawFrameCanvas, 0, 0, spec.pxW, spec.pxH, fitMode);
+    }
+
+    if (showCutGuide) {
+      paperCtx.save();
+      paperCtx.strokeStyle = '#cbd5e1';
+      paperCtx.lineWidth = Math.max(2, Math.round(spec.pxW * 0.002));
+      paperCtx.strokeRect(1, 1, spec.pxW - 2, spec.pxH - 2);
+      paperCtx.restore();
+    }
+
+    const dimText = `${spec.label} • ${spec.wCm} × ${spec.hCm} cm (${spec.pxW}×${spec.pxH} px)`;
+    const dimLabel = document.getElementById('paperDimLabel');
+    if (dimLabel) dimLabel.textContent = dimText;
+
+    const modal = document.getElementById('printSessionModal');
+    if (modal && modal.classList.contains('open')) {
+      const modalImg = document.getElementById('modalPaperPreviewImg');
+      const modalDim = document.getElementById('modalPaperDimLabel');
+      if (modalImg) modalImg.src = paperPreviewCanvas.toDataURL('image/jpeg', 0.92);
+      if (modalDim) modalDim.textContent = dimText;
+    }
+
+    const zoomModal = document.getElementById('zoomPreviewModal');
+    if (zoomModal && zoomModal.classList.contains('open')) {
+      document.getElementById('zoomPreviewImg').src = paperPreviewCanvas.toDataURL('image/jpeg', 0.95);
+      document.getElementById('zoomPreviewDimLabel').textContent = dimText;
+    }
+  }
+
+  function rebuildRawFrameCanvas(shots) {
+    const w = templateNaturalSize.w;
+    const h = templateNaturalSize.h;
+    rawFrameCanvas.width = w;
+    rawFrameCanvas.height = h;
+    const baseColor = getEffectiveBaseColor();
+
+    if (shots && shots.length > 0) {
+      rawCtx.fillStyle = baseColor;
+      rawCtx.fillRect(0, 0, w, h);
+
+      slots.forEach((slot) => {
+        const shotCanvas = shots[slot.shotIndex] || shots[0];
+        if (!shotCanvas) return;
+        const dx = (slot.x / 100) * w;
+        const dy = (slot.y / 100) * h;
+        const dw = (slot.w / 100) * w;
+        const dh = (slot.h / 100) * h;
+        drawImageCover(rawCtx, shotCanvas, dx, dy, dw, dh);
+      });
+    } else {
+      rawCtx.fillStyle = '#1e293b';
+      rawCtx.fillRect(0, 0, w, h);
+    }
+
+    if (processedPrintOverlayCanvas) {
+      rawCtx.drawImage(processedPrintOverlayCanvas, 0, 0, w, h);
+    }
+
+    renderPaperSheet();
+  }
+
+  function extractTransparentSpots(img) {
+    const fullCanvas = document.createElement('canvas');
+    fullCanvas.width = img.naturalWidth;
+    fullCanvas.height = img.naturalHeight;
+    const fCtx = fullCanvas.getContext('2d');
+    fCtx.drawImage(img, 0, 0);
+
+    const maxDim = 640;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+    const aw = Math.max(10, Math.round(img.naturalWidth * scale));
+    const ah = Math.max(10, Math.round(img.naturalHeight * scale));
+
+    const scanCanvas = document.createElement('canvas');
+    scanCanvas.width = aw;
+    scanCanvas.height = ah;
+    const sCtx = scanCanvas.getContext('2d');
+    sCtx.drawImage(img, 0, 0, aw, ah);
+
+    const imgData = sCtx.getImageData(0, 0, aw, ah).data;
+    const totalPixels = aw * ah;
+
+    let transparentCount = 0;
+    for (let i = 3; i < imgData.length; i += 4) {
+      if (imgData[i] < 128) transparentCount++;
+    }
+    const hasAlphaCutout = transparentCount > totalPixels * 0.03;
+
+    const mask = new Uint8Array(totalPixels);
+    for (let p = 0; p < totalPixels; p++) {
+      const idx = p * 4;
+      const r = imgData[idx], g = imgData[idx + 1], b = imgData[idx + 2], a = imgData[idx + 3];
+      if (hasAlphaCutout) {
+        mask[p] = a < 128 ? 1 : 0;
+      } else {
+        mask[p] = (r >= 242 && g >= 242 && b >= 242) ? 1 : 0;
+      }
+    }
+
+    const visited = new Uint8Array(totalPixels);
+    const detectedBoxes = [];
+    const largeComponentIds = new Set();
+    const componentGrid = new Int32Array(totalPixels);
+    const queue = new Int32Array(totalPixels);
+    let compId = 0;
+
+    for (let y = 0; y < ah; y++) {
+      for (let x = 0; x < aw; x++) {
+        const startIdx = y * aw + x;
+        if (mask[startIdx] === 1 && visited[startIdx] === 0) {
+          compId++;
+          let head = 0, tail = 0;
+          queue[tail++] = startIdx;
+          visited[startIdx] = 1;
+          componentGrid[startIdx] = compId;
+
+          let minX = x, maxX = x, minY = y, maxY = y, area = 0;
+
+          while (head < tail) {
+            const curr = queue[head++];
+            const cx = curr % aw;
+            const cy = (curr - cx) / aw;
+            area++;
+
+            if (cx < minX) minX = cx;
+            if (cx > maxX) maxX = cx;
+            if (cy < minY) minY = cy;
+            if (cy > maxY) maxY = cy;
+
+            if (cx > 0 && mask[curr - 1] === 1 && !visited[curr - 1]) {
+              visited[curr - 1] = 1; componentGrid[curr - 1] = compId; queue[tail++] = curr - 1;
+            }
+            if (cx + 1 < aw && mask[curr + 1] === 1 && !visited[curr + 1]) {
+              visited[curr + 1] = 1; componentGrid[curr + 1] = compId; queue[tail++] = curr + 1;
+            }
+            if (cy > 0 && mask[curr - aw] === 1 && !visited[curr - aw]) {
+              visited[curr - aw] = 1; componentGrid[curr - aw] = compId; queue[tail++] = curr - aw;
+            }
+            if (cy + 1 < ah && mask[curr + aw] === 1 && !visited[curr + aw]) {
+              visited[curr + aw] = 1; componentGrid[curr + aw] = compId; queue[tail++] = curr + aw;
+            }
+          }
+
+          const wPct = ((maxX - minX + 1) / aw) * 100;
+          const hPct = ((maxY - minY + 1) / ah) * 100;
+          const areaPct = (area / totalPixels) * 100;
+
+          if (wPct >= 10 && hPct >= 10 && areaPct >= 2.0) {
+            largeComponentIds.add(compId);
+            const pad = 0.4;
+            const fx = Math.max(0, ((minX / aw) * 100) - pad);
+            const fy = Math.max(0, ((minY / ah) * 100) - pad);
+            const fw = Math.min(100 - fx, wPct + pad * 2);
+            const fh = Math.min(100 - fy, hPct + pad * 2);
+            detectedBoxes.push({
+              x: Number(fx.toFixed(2)),
+              y: Number(fy.toFixed(2)),
+              w: Number(fw.toFixed(2)),
+              h: Number(fh.toFixed(2))
+            });
+          }
+        }
+      }
+    }
+
+    if (!hasAlphaCutout && largeComponentIds.size > 0) {
+      const fw = fullCanvas.width, fh = fullCanvas.height;
+      const fullData = fCtx.getImageData(0, 0, fw, fh);
+      const fd = fullData.data;
+      for (let py = 0; py < fh; py++) {
+        const sy = Math.min(ah - 1, Math.floor((py / fh) * ah));
+        for (let px = 0; px < fw; px++) {
+          const sx = Math.min(aw - 1, Math.floor((px / fw) * aw));
+          if (largeComponentIds.has(componentGrid[sy * aw + sx])) {
+            const i = (py * fw + px) * 4;
+            if (fd[i] >= 225 && fd[i + 1] >= 225 && fd[i + 2] >= 225) fd[i + 3] = 0;
+          }
+        }
+      }
+      fCtx.putImageData(fullData, 0, 0);
+    }
+
+    detectedBoxes.sort((a, b) => (Math.abs(a.y - b.y) > 5 ? a.y - b.y : a.x - b.x));
+    return { canvas: fullCanvas, boxes: detectedBoxes };
+  }
+
+  function handleMainFrameUpload(img) {
+    templateNaturalSize = { w: img.naturalWidth, h: img.naturalHeight };
+    const { canvas, boxes } = extractTransparentSpots(img);
+    processedPrintOverlayCanvas = canvas;
+    detectedFrameBaseHex = detectFrameBaseColor(canvas);
+
+    if (boxes.length === 0) {
+      slots = [{ label: 'Spot #1 (Full)', x: 0, y: 0, w: 100, h: 100, shotIndex: 0 }];
+      requiredShots = 1;
+      lastDetectedPrintBoxes = [];
+      updateTemplateStatus('Tidak ditemukan area transparan pada frame. Menggunakan 1 foto penuh.', 'err');
+      updateStartButtonLabel();
+      updateHudProgressDots(requiredShots, capturedShotUrls.length, 0);
+      renderSlotUI();
+      rebuildRawFrameCanvas(lastCapturedCanvases);
+      recalculateAutoCameraViewport();
+      return;
+    }
+
+    lastDetectedPrintBoxes = boxes;
+    applySpotMapping(boxes);
+    rebuildRawFrameCanvas(lastCapturedCanvases);
+
+    if (!customObsOverlaySet) {
+      const previewCanvas = document.createElement('canvas');
+      const scale = Math.min(1, 1600 / Math.max(canvas.width, canvas.height));
+      previewCanvas.width = Math.round(canvas.width * scale);
+      previewCanvas.height = Math.round(canvas.height * scale);
+      previewCanvas.getContext('2d').drawImage(canvas, 0, 0, previewCanvas.width, previewCanvas.height);
+
+      activeDisplayOverlayUrl = previewCanvas.toDataURL('image/png');
+      activeDisplaySlots = slots.map(s => ({ ...s }));
+      obsOverlayEl.src = activeDisplayOverlayUrl;
+      obsOverlayEl.style.display = 'block';
+      recalculateAutoCameraViewport();
+    }
+  }
+
+  function applySpotMapping(boxes) {
+    const mode = document.getElementById('mappingModeSelect')?.value || 'all_unique';
+    const leftBoxes = boxes.filter(b => (b.x + b.w / 2) < 50).sort((a, b) => a.y - b.y);
+    const rightBoxes = boxes.filter(b => (b.x + b.w / 2) >= 50).sort((a, b) => a.y - b.y);
+
+    const canTwinDuplicate = (
+      mode === 'twin_duplicate' &&
+      boxes.length >= 4 &&
+      boxes.length % 2 === 0 &&
+      leftBoxes.length === rightBoxes.length
+    );
+
+    if (canTwinDuplicate) {
+      requiredShots = leftBoxes.length;
+      const mapped = [];
+      leftBoxes.forEach((b, i) => mapped.push({ ...b, label: `Strip Kiri #${i + 1} (Foto ${i + 1})`, shotIndex: i }));
+      rightBoxes.forEach((b, i) => mapped.push({ ...b, label: `Strip Kanan #${i + 1} (Foto ${i + 1})`, shotIndex: i }));
+      slots = mapped;
+      updateTemplateStatus(
+        `Terdeteksi ${boxes.length} spot transparan (Twin-Strip: ${requiredShots} foto diduplikasi kiri & kanan).`,
+        'ok'
+      );
+    } else {
+      requiredShots = boxes.length;
+      slots = boxes.map((b, i) => ({
+        ...b,
+        label: `Spot Transparan #${i + 1} (Foto ${i + 1})`,
+        shotIndex: i
+      }));
+      updateTemplateStatus(
+        `Terdeteksi ${requiredShots} spot transparan → 1 sesi mengambil ${requiredShots} foto hingga semua spot terisi.`,
+        'ok'
+      );
+    }
+
+    if (!customObsOverlaySet) {
+      activeDisplaySlots = slots.map(s => ({ ...s }));
+    }
+    updateStartButtonLabel();
+    updateHudProgressDots(requiredShots, capturedShotUrls.length, 0);
+    renderSlotUI();
+  }
+
+  function updateStartButtonLabel() {
+    const startBtn = document.getElementById('startSessionBtn');
+    if (startBtn) startBtn.textContent = `MULAI SESI FOTO (${requiredShots} FOTO)`;
+  }
+
+  function updateTemplateStatus(msg, type = '') {
+    const el = document.getElementById('templateStatusBadge');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'status-box ' + type;
+  }
+
+  function renderSlotUI() {
+    const container = document.getElementById('slotInputs');
+    if (!container) return;
+    container.innerHTML = slots.map((s, i) => `
+      <div style="margin-bottom:5px; background:var(--card); padding:6px 8px; border-radius:6px; border:1px solid var(--border);">
+        <label style="color:#e2e8f0; font-weight:600;">${s.label}</label>
+        <div class="row-4">
+          <input type="number" step="0.5" value="${s.x}" data-idx="${i}" data-key="x" />
+          <input type="number" step="0.5" value="${s.y}" data-idx="${i}" data-key="y" />
+          <input type="number" step="0.5" value="${s.w}" data-idx="${i}" data-key="w" />
+          <input type="number" step="0.5" value="${s.h}" data-idx="${i}" data-key="h" />
+        </div>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        slots[Number(e.target.dataset.idx)][e.target.dataset.key] = Number(e.target.value);
+        rebuildRawFrameCanvas(lastCapturedCanvases);
+      });
+    });
+  }
+
+  function renderFilledSpotsOnMonitor(urls, targetSlots) {
+    if (!obsSlotsLayer) return;
+    if (!targetSlots || targetSlots.length === 0 || !urls || urls.length === 0) {
+      obsSlotsLayer.innerHTML = '';
+      return;
+    }
+    obsSlotsLayer.innerHTML = targetSlots.map((slot) => {
+      const idx = slot.shotIndex !== undefined ? slot.shotIndex : 0;
+      const imgUrl = urls[idx];
+      if (!imgUrl) return '';
+      return `<img class="obs-slot-img" src="${imgUrl}" style="left:${slot.x}%; top:${slot.y}%; width:${slot.w}%; height:${slot.h}%;" />`;
+    }).join('');
+  }
+
+  async function detectPrinters() {
+    const badge = document.getElementById('printerStatusBadge');
+    const select = document.getElementById('printerSelect');
+    const modalSelect = document.getElementById('modalPrinterSelect');
+    if (!badge || !select) return;
+
+    try {
+      const resp = await fetch('/api/printers');
+      if (!resp.ok) throw new Error('API printer tidak tersedia');
+      const data = await resp.json();
+      const printers = data.printers || [];
+
+      if (printers.length === 0) {
+        badge.textContent = 'Tidak ada printer terdeteksi di Windows.';
+        badge.className = 'status-box err';
+        return;
+      }
+
+      hasBackendPrinterApi = true;
+      const optionsHtml = printers.map(p =>
+        `<option value="${p.name}" ${p.isDefault ? 'selected' : ''}>${p.name}${p.isDefault ? ' (Default)' : ''}</option>`
+      ).join('');
+      select.innerHTML = optionsHtml;
+      if (modalSelect) modalSelect.innerHTML = optionsHtml;
+
+      badge.textContent = `Terdeteksi ${printers.length} printer. Aktif: ${select.value}`;
+      badge.className = 'status-box ok';
+    } catch (_) {
+      hasBackendPrinterApi = false;
+      const fallbackHtml = '<option value="browser">Browser Print Dialog (Fallback)</option>';
+      select.innerHTML = fallbackHtml;
+      if (modalSelect) modalSelect.innerHTML = fallbackHtml;
+      badge.textContent = 'Mode Browser Print (Jalankan python server.py untuk cetak otomatis).';
+      badge.className = 'status-box';
+    }
+  }
+
+  function openPrintSessionModal() {
+    renderPaperSheet();
+    const modal = document.getElementById('printSessionModal');
+    const mainFmt = document.getElementById('paperFormatSelect');
+    const modalFmt = document.getElementById('modalPaperFormatSelect');
+    modalFmt.innerHTML = mainFmt.innerHTML;
+    modalFmt.value = mainFmt.value;
+
+    document.getElementById('modalPaperFitMode').value = document.getElementById('paperFitMode').value;
+    document.getElementById('modalPrinterSelect').value = document.getElementById('printerSelect').value;
+    document.getElementById('modalPrintCopies').value = document.getElementById('printCopies').value;
+    document.getElementById('modalPaperPreviewImg').src = paperPreviewCanvas.toDataURL('image/jpeg', 0.92);
+
+    modal.classList.add('open');
+  }
+
+  async function executePrint() {
+    renderPaperSheet();
+    const dataUrl = paperPreviewCanvas.toDataURL('image/jpeg', 0.95);
+    const spec = getActivePaperSpec();
+    const copies = Math.max(1, Number(document.getElementById('printCopies').value) || 1);
+    const selectedPrinter = document.getElementById('printerSelect').value;
+    const statusText = document.getElementById('statusText');
+
+    if (hasBackendPrinterApi && selectedPrinter && selectedPrinter !== 'browser') {
+      if (statusText) statusText.textContent = `Mencetak ${copies}× (${spec.label}) ke ${selectedPrinter}...`;
+      try {
+        const resp = await fetch('/api/print', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image: dataUrl,
+            printer: selectedPrinter,
+            copies,
+            paperWidthMm: spec.wMm,
+            paperHeightMm: spec.hMm
+          })
+        });
+        const res = await resp.json();
+        if (res.ok) {
+          if (statusText) statusText.textContent = `Selesai! ${copies}× (${spec.label}) terkirim ke ${selectedPrinter}.`;
+          return true;
+        } else {
+          alert(`Gagal mencetak ke ${selectedPrinter}:\n${res.message}`);
+          return false;
+        }
+      } catch (err) {
+        alert(`Koneksi ke server printer terputus: ${err.message}`);
+        return false;
+      }
+    }
+
+    const printImg = document.getElementById('printImg');
+    printImg.src = dataUrl;
+    printImg.onload = () => {
+      for (let i = 0; i < copies; i++) window.print();
+    };
+    return true;
+  }
+
+  function setCamStatus(msg, type = '') {
+    const badge = document.getElementById('camStatusBadge');
+    if (!badge) return;
+    badge.textContent = msg;
+    badge.className = 'status-box ' + type;
+  }
+
+  function stopCurrentStream() {
+    if (simInterval) { clearInterval(simInterval); simInterval = null; }
+    if (videoEl.srcObject) {
+      videoEl.srcObject.getTracks().forEach(t => t.stop());
+      videoEl.srcObject = null;
+    }
+  }
+
+  function startSimulatedCamera() {
+    stopCurrentStream();
+    currentDeviceId = 'simulated';
+    const simCanvas = document.createElement('canvas');
+    simCanvas.width = 1280;
+    simCanvas.height = 720;
+    const sCtx = simCanvas.getContext('2d');
+
+    simInterval = setInterval(() => {
+      const now = new Date();
+      const grad = sCtx.createLinearGradient(0, 0, 1280, 720);
+      grad.addColorStop(0, '#1e293b');
+      grad.addColorStop(1, '#0f172a');
+      sCtx.fillStyle = grad;
+      sCtx.fillRect(0, 0, 1280, 720);
+
+      sCtx.fillStyle = '#f8fafc';
+      sCtx.font = 'bold 42px sans-serif';
+      sCtx.textAlign = 'center';
+      sCtx.fillText('TEST CAMERA (SIMULASI LIVE)', 640, 330);
+
+      sCtx.fillStyle = '#38bdf8';
+      sCtx.font = '26px monospace';
+      sCtx.fillText(now.toLocaleTimeString('id-ID') + '.' + String(now.getMilliseconds()).padStart(3, '0'), 640, 385);
+    }, 50);
+
+    videoEl.srcObject = simCanvas.captureStream(30);
+    videoEl.play().catch(() => {});
+    setCamStatus('Test Cam Aktif (Mode Simulasi)', 'ok');
+    syncAllToExtendedDisplay();
+  }
+
+  async function negotiateMaxCaptureResolution(track) {
+    if (!track || !track.getCapabilities || !track.applyConstraints) return;
+    try {
+      const caps = track.getCapabilities();
+      const maxW = caps.width?.max ? Math.min(3840, caps.width.max) : 1920;
+      const maxH = caps.height?.max ? Math.min(2160, caps.height.max) : 1080;
+      await track.applyConstraints({
+        width: { ideal: maxW },
+        height: { ideal: maxH },
+        frameRate: { ideal: 60 }
+      });
+    } catch (_) {}
+  }
+
+  async function initCameras() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCamStatus('Browser tidak mendukung MediaDevices API.', 'err');
+      return;
+    }
+    try {
+      const permStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      permStream.getTracks().forEach(t => t.stop());
+    } catch (err) {
+      setCamStatus(`Live View tidak aktif (${err.name}). Pemotretan tetap bisa berjalan jika kabel USB kamera terhubung.`, 'err');
+    }
+
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter(d => d.kind === 'videoinput');
+      const select = document.getElementById('cameraSelect');
+      if (select) {
+        if (videoDevices.length === 0) {
+          select.innerHTML = '<option value="">-- Tidak ada Capture Card / Webcam Live View --</option>';
+          return;
+        }
+        select.innerHTML = videoDevices.map((d, idx) =>
+          `<option value="${d.deviceId}">${d.label || 'HDMI Capture Card / Kamera #' + (idx + 1)}</option>`
+        ).join('');
+        select.onchange = () => startStream(select.value);
+      }
+      if (videoDevices.length > 0) await startStream(videoDevices[0].deviceId);
+    } catch (err) {
+      setCamStatus(`Gagal membaca daftar Live View: ${err.message}`, 'err');
+    }
+  }
+
+  async function startStream(deviceId) {
+    if (deviceId === 'simulated') { startSimulatedCamera(); return; }
+    stopCurrentStream();
+    currentDeviceId = deviceId;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 60 }
+        },
+        audio: false
+      });
+      const track = stream.getVideoTracks()[0];
+      await negotiateMaxCaptureResolution(track);
+
+      videoEl.srcObject = stream;
+      await videoEl.play();
+
+      const settings = track?.getSettings ? track.getSettings() : {};
+      const resTag = (settings.width && settings.height)
+        ? ` [${settings.width}×${settings.height}${settings.frameRate ? ' @ ' + Math.round(settings.frameRate) + 'fps' : ''}]`
+        : '';
+      const label = (track?.label || 'HDMI Capture Card Aktif') + resTag;
+      setCamStatus(`Live View: ${label}`, 'ok');
+      syncAllToExtendedDisplay();
+    } catch (err) {
+      setCamStatus(`Live View sibuk (${err.name}). Tutup OBS/Zoom jika memakai HDMI Capture Card.`, 'err');
+    }
+  }
+
+  function applyMirrorAndFilter(mirror, filter) {
+    videoEl.style.transform = mirror ? 'scaleX(-1)' : 'none';
+    videoEl.style.filter = filter || 'none';
+  }
+
+  function syncAllToExtendedDisplay() {
+    if (isDisplayMode) return;
+    const mirror = document.getElementById('mirrorToggle').checked;
+    const filter = document.getElementById('filterSelect').value;
+    const showExtendedHud = document.getElementById('extendedHudToggle').checked;
+
+    applyMirrorAndFilter(mirror, filter);
+    applyCameraViewport(cameraViewport);
+    setExtendedHudVisibility(showExtendedHud);
+    updateHudProgressDots(requiredShots, capturedShotUrls.length, 0);
+    renderFilledSpotsOnMonitor(capturedShotUrls, activeDisplaySlots);
+
+    const payload = {
+      type: 'SYNC_ALL',
+      deviceId: currentDeviceId,
+      mirror,
+      filter,
+      cameraViewport,
+      overlayUrl: activeDisplayOverlayUrl,
+      displaySlots: activeDisplaySlots,
+      capturedUrls: capturedShotUrls,
+      requiredShots,
+      showExtendedHud
+    };
+    try {
+      localStorage.setItem(
+        'localbooth_cam_prefs_v17',
+        JSON.stringify({ deviceId: currentDeviceId, mirror, filter, cameraViewport, showExtendedHud })
+      );
+    } catch (_) {}
+    broadcastToExtended(payload);
+  }
+
+  function drawImageCover(targetCtx, source, dx, dy, dw, dh) {
+    const sw = source.videoWidth || source.width;
+    const sh = source.videoHeight || source.height;
+    if (!sw || !sh) return;
+
+    const sourceRatio = sw / sh;
+    const targetRatio = dw / dh;
+    let sx = 0, sy = 0, sWidth = sw, sHeight = sh;
+
+    if (sourceRatio > targetRatio) {
+      sWidth = sh * targetRatio;
+      sx = (sw - sWidth) / 2;
+    } else {
+      sHeight = sw / targetRatio;
+      sy = (sh - sHeight) / 2;
+    }
+    targetCtx.drawImage(source, sx, sy, sWidth, sHeight, dx, dy, dw, dh);
+  }
+
+  function captureFrameFromVideo(mirror, filter) {
+    const temp = document.createElement('canvas');
+    temp.width = videoEl.videoWidth || 1920;
+    temp.height = videoEl.videoHeight || 1080;
+    const tCtx = temp.getContext('2d');
+    tCtx.filter = filter || 'none';
+    if (mirror) {
+      tCtx.translate(temp.width, 0);
+      tCtx.scale(-1, 1);
+    }
+    tCtx.drawImage(videoEl, 0, 0, temp.width, temp.height);
+    return temp;
+  }
+
+  function triggerFlash() {
+    flashEl.style.opacity = '1';
+    setTimeout(() => { flashEl.style.opacity = '0'; }, 180);
+  }
+
+  async function runPhotoSession() {
+    const btn = document.getElementById('startSessionBtn');
+    const statusText = document.getElementById('statusText');
+    btn.disabled = true;
+    capturedShotUrls = [];
+    lastCapturedCanvases = [];
+    currentActiveShotIdx = 0;
+
+    hideTimerOverlay();
+    hideCaptureIndicator();
+    hideExtendedResultOverlay();
+    recalculateAutoCameraViewport();
+    broadcastToExtended({ type: 'RESET_LIVE', requiredShots });
+
+    const countdownSec = Math.max(1, Number(document.getElementById('countdownSec').value) || 3);
+    const intervalSec = Math.max(1, Number(document.getElementById('intervalSec').value) || 2);
+    const mirror = document.getElementById('mirrorToggle').checked;
+    const filter = document.getElementById('filterSelect').value;
+
+    for (let shot = 0; shot < requiredShots; shot++) {
+      currentActiveShotIdx = shot;
+      if (document.getElementById('cameraAutoFitMode')?.value === 'active_spot') {
+        recalculateAutoCameraViewport();
+      }
+      updateHudProgressDots(requiredShots, capturedShotUrls.length, shot + 1);
+      if (statusText) statusText.textContent = `Mengisi Spot ${shot + 1} dari ${requiredShots} — Bersiap...`;
+
+      for (let t = countdownSec; t > 0; t--) {
+        const caption = `POSE FOTO ${shot + 1} / ${requiredShots}`;
+        showTimerOverlay(t, countdownSec, caption, false);
+        playTone(880, 120);
+        broadcastToExtended({
+          type: 'COUNTDOWN',
+          value: t,
+          total: countdownSec,
+          shot: shot + 1,
+          totalShots: requiredShots,
+          caption
+        });
+        await new Promise(r => setTimeout(r, 1000));
+      }
+
+      hideTimerOverlay();
+      if (statusText) statusText.textContent = `Memicu Shutter Kamera (${shot + 1}/${requiredShots})...`;
+      if (hudStatusLabel) hudStatusLabel.textContent = `MEMOTRET (${shot + 1}/${requiredShots})...`;
+
+      let captureResult;
+      try {
+        captureResult = await captureRealCameraPhoto(mirror, filter);
+      } catch (err) {
+        alert(`Shutter Kamera Gagal:\n${err.message}`);
+        btn.disabled = false;
+        if (statusText) statusText.textContent = `Gagal memicu kamera: ${err.message}`;
+        return;
+      }
+
+      playShutterSound();
+      triggerFlash();
+      broadcastToExtended({ type: 'FLASH' });
+
+      const frameCanvas = captureResult.canvas;
+      lastCapturedCanvases.push(frameCanvas);
+      setCaptureEngineStatus(`Berhasil: ${captureResult.sourceLabel}`, 'ok');
+
+      const previewThumb = document.createElement('canvas');
+      const scale = Math.min(1, 1280 / Math.max(frameCanvas.width, frameCanvas.height));
+      previewThumb.width = Math.round(frameCanvas.width * scale);
+      previewThumb.height = Math.round(frameCanvas.height * scale);
+      previewThumb.getContext('2d').drawImage(frameCanvas, 0, 0, previewThumb.width, previewThumb.height);
+      const thumbDataUrl = previewThumb.toDataURL('image/jpeg', 0.85);
+      capturedShotUrls.push(thumbDataUrl);
+
+      syncAllToExtendedDisplay();
+
+      const isLastShot = (shot === requiredShots - 1);
+      const badgeDuration = isLastShot ? 1300 : 1000;
+      showCaptureIndicator(shot + 1, requiredShots, thumbDataUrl, badgeDuration);
+      broadcastToExtended({
+        type: 'CAPTURED',
+        shot: shot + 1,
+        totalShots: requiredShots,
+        thumbUrl: thumbDataUrl,
+        durationMs: badgeDuration
+      });
+
+      if (!isLastShot) {
+        if (statusText) statusText.textContent = `Spot ${shot + 1}/${requiredShots} tercapture (${captureResult.sourceLabel})!`;
+        await new Promise(r => setTimeout(r, 1000));
+
+        const extraWait = intervalSec - 1;
+        for (let rem = extraWait; rem > 0; rem--) {
+          const nextCaption = `FOTO ${shot + 2} / ${requiredShots} DALAM`;
+          showTimerOverlay(rem, extraWait, nextCaption, true);
+          broadcastToExtended({
+            type: 'INTERVAL_COUNTDOWN',
+            value: rem,
+            total: extraWait,
+            nextShot: shot + 2,
+            totalShots: requiredShots,
+            caption: nextCaption
+          });
+          await new Promise(r => setTimeout(r, 1000));
+        }
+        hideTimerOverlay();
+      } else {
+        await new Promise(r => setTimeout(r, 900));
+      }
+    }
+
+    if (hudStatusLabel) hudStatusLabel.textContent = `SELESAI (${requiredShots}/${requiredShots} FOTO)`;
+    if (statusText) statusText.textContent = `Semua ${requiredShots} spot terisi! Menyusun hasil...`;
+    rebuildRawFrameCanvas(lastCapturedCanvases);
+
+    const showResultOnExtended = document.getElementById('extendedShowResultToggle')?.checked !== false;
+    const finalFramedUrl = paperPreviewCanvas.toDataURL('image/jpeg', 0.88);
+    broadcastToExtended({
+      type: 'SESSION_DONE',
+      totalShots: requiredShots,
+      showResult: showResultOnExtended,
+      finalResultUrl: finalFramedUrl,
+      shotUrls: capturedShotUrls
+    });
+
+    document.getElementById('thumbsContainer').innerHTML = capturedShotUrls.map((url, idx) =>
+      `<img src="${url}" title="Spot #${idx + 1} (${lastCapturedCanvases[idx]?.width}×${lastCapturedCanvases[idx]?.height})" style="width:100%; border-radius:4px; border:1px solid var(--border);" />`
+    ).join('');
+
+    const usbAutoSave = document.getElementById('usbAutoSaveToggle')?.checked;
+    if (usbDirectoryHandle && usbAutoSave) {
+      await saveSessionToUsbFlashdisk(true);
+    }
+
+    btn.disabled = false;
+
+    const action = document.getElementById('afterSessionAction').value;
+    if (action === 'preview_modal') {
+      statusText.textContent = 'Sesi selesai — Silakan konfirmasi format kertas cetak.';
+      openPrintSessionModal();
+    } else if (action === 'direct_print') {
+      await executePrint();
+    } else {
+      statusText.textContent = `Sesi selesai! Siap dicetak (${getActivePaperSpec().label}).`;
+    }
+  }
+
+  if (!isDisplayMode) {
+    renderSlotUI();
+    updateHudProgressDots(requiredShots, 0, 0);
+    rebuildRawFrameCanvas([]);
+    detectPrinters();
+    detectHardwareCameraCapabilities();
+    initCameras();
+
+    document.getElementById('refreshHardwareCamBtn').onclick = detectHardwareCameraCapabilities;
+    document.getElementById('testShutterBtn').onclick = async () => {
+      const btn = document.getElementById('testShutterBtn');
+      btn.disabled = true;
+      btn.textContent = 'Memicu Shutter...';
+      try {
+        const mirror = document.getElementById('mirrorToggle').checked;
+        const filter = document.getElementById('filterSelect').value;
+        const res = await captureRealCameraPhoto(mirror, filter);
+        playShutterSound();
+        triggerFlash();
+        setCaptureEngineStatus(`Sukses Test Shutter: ${res.sourceLabel}`, 'ok');
+        lastCapturedCanvases = [res.canvas];
+        rebuildRawFrameCanvas(lastCapturedCanvases);
+      } catch (err) {
+        setCaptureEngineStatus(`Gagal Memicu Kamera: ${err.message}`, 'err');
+        alert(`Gagal Memicu Shutter Kamera:\n${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Test Shutter Kamera';
+      }
+    };
+
+    document.getElementById('pickUsbFolderBtn').onclick = pickUsbFolderViaExplorer;
+    document.getElementById('saveUsbNowBtn').onclick = () => saveSessionToUsbFlashdisk(false);
+    document.getElementById('clearUsbFolderBtn').onclick = () => {
+      usbDirectoryHandle = null;
+      updateUsbButtonsState();
+      setUsbStatus('Koneksi folder USB diputus. Klik "Pilih Folder Flashdisk" untuk menghubungkan flashdisk baru.');
+    };
+
+    const usbDropZone = document.getElementById('usbDropZone');
+    usbDropZone.onclick = pickUsbFolderViaExplorer;
+    usbDropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      usbDropZone.classList.add('dragover');
+    });
+    usbDropZone.addEventListener('dragleave', () => {
+      usbDropZone.classList.remove('dragover');
+    });
+    usbDropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      usbDropZone.classList.remove('dragover');
+      const items = e.dataTransfer?.items;
+      if (!items || items.length === 0) return;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.getAsFileSystemHandle) {
+          try {
+            const handle = await item.getAsFileSystemHandle();
+            if (handle && handle.kind === 'directory') {
+              await bindUsbDirectoryHandle(handle);
+              return;
+            }
+          } catch (err) {
+            setUsbStatus(`Gagal membaca folder yang ditarik (${err.name}): ${err.message}`, 'err');
+            return;
+          }
+        }
+      }
+      setUsbStatus('Item yang ditarik bukan folder. Tarik folder dari USB Flashdisk di File Explorer.', 'err');
+    });
+
+    document.getElementById('refreshCamBtn').onclick = initCameras;
+    document.getElementById('testCamBtn').onclick = startSimulatedCamera;
+    document.getElementById('refreshPrinterBtn').onclick = detectPrinters;
+    document.getElementById('mirrorToggle').onchange = syncAllToExtendedDisplay;
+    document.getElementById('filterSelect').onchange = syncAllToExtendedDisplay;
+    document.getElementById('extendedHudToggle').onchange = syncAllToExtendedDisplay;
+    document.getElementById('extendedShowResultToggle').onchange = (e) => {
+      if (!e.target.checked) {
+        broadcastToExtended({ type: 'HIDE_RESULT' });
+      } else if (capturedShotUrls.length > 0) {
+        broadcastToExtended({
+          type: 'SESSION_DONE',
+          totalShots: requiredShots,
+          showResult: true,
+          finalResultUrl: paperPreviewCanvas.toDataURL('image/jpeg', 0.88),
+          shotUrls: capturedShotUrls
+        });
+      }
+    };
+    document.getElementById('cameraAutoFitMode').onchange = recalculateAutoCameraViewport;
+
+    ['camVpX', 'camVpY', 'camVpW', 'camVpH'].forEach(id => {
+      document.getElementById(id).oninput = () => {
+        cameraViewport = {
+          x: Number(document.getElementById('camVpX').value) || 0,
+          y: Number(document.getElementById('camVpY').value) || 0,
+          w: Math.max(5, Number(document.getElementById('camVpW').value) || 100),
+          h: Math.max(5, Number(document.getElementById('camVpH').value) || 100)
+        };
+        applyCameraViewport(cameraViewport);
+        syncAllToExtendedDisplay();
+      };
+    });
+
+    const paperFormatSelect = document.getElementById('paperFormatSelect');
+    paperFormatSelect.onchange = () => {
+      document.getElementById('customPaperInputs').style.display =
+        paperFormatSelect.value === 'CUSTOM' ? 'grid' : 'none';
+      renderPaperSheet();
+    };
+    document.getElementById('customPaperW').oninput = renderPaperSheet;
+    document.getElementById('customPaperH').oninput = renderPaperSheet;
+    document.getElementById('paperFitMode').onchange = renderPaperSheet;
+    document.getElementById('canvasBaseColorSelect').onchange = () => rebuildRawFrameCanvas(lastCapturedCanvases);
+    document.getElementById('cutGuideToggle').onchange = renderPaperSheet;
+
+    document.getElementById('modalPaperFormatSelect').onchange = (e) => {
+      paperFormatSelect.value = e.target.value;
+      document.getElementById('customPaperInputs').style.display =
+        e.target.value === 'CUSTOM' ? 'grid' : 'none';
+      renderPaperSheet();
+    };
+    document.getElementById('modalPaperFitMode').onchange = (e) => {
+      document.getElementById('paperFitMode').value = e.target.value;
+      renderPaperSheet();
+    };
+    document.getElementById('modalPrinterSelect').onchange = (e) => {
+      document.getElementById('printerSelect').value = e.target.value;
+    };
+    document.getElementById('modalPrintCopies').oninput = (e) => {
+      document.getElementById('printCopies').value = e.target.value;
+    };
+
+    document.getElementById('confirmPrintNowBtn').onclick = async () => {
+      const btn = document.getElementById('confirmPrintNowBtn');
+      btn.disabled = true;
+      btn.textContent = 'MENGIRIM KE PRINTER...';
+      await executePrint();
+      btn.disabled = false;
+      btn.textContent = 'CETAK SEKARANG KE PRINTER';
+      document.getElementById('printSessionModal').classList.remove('open');
+    };
+    document.getElementById('closePrintModalBtn').onclick = () => {
+      document.getElementById('printSessionModal').classList.remove('open');
+    };
+
+    document.getElementById('mappingModeSelect').onchange = () => {
+      if (lastDetectedPrintBoxes.length > 0) {
+        applySpotMapping(lastDetectedPrintBoxes);
+        rebuildRawFrameCanvas(lastCapturedCanvases);
+      }
+    };
+
+    document.getElementById('printTemplateUpload').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => handleMainFrameUpload(img);
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    document.getElementById('obsOverlayUpload').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const { canvas, boxes } = extractTransparentSpots(img);
+          const out = document.createElement('canvas');
+          out.width = Math.min(1920, canvas.width);
+          out.height = Math.min(1080, canvas.height);
+          out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
+
+          customObsOverlaySet = true;
+          lastDetectedObsBoxes = boxes;
+          activeDisplayOverlayUrl = out.toDataURL('image/png');
+          obsOverlayEl.src = activeDisplayOverlayUrl;
+          obsOverlayEl.style.display = 'block';
+
+          recalculateAutoCameraViewport();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    document.getElementById('clearObsOverlayBtn').onclick = () => {
+      customObsOverlaySet = false;
+      lastDetectedObsBoxes = [];
+      activeDisplayOverlayUrl = '';
+      activeDisplaySlots = [];
+      obsOverlayEl.src = '';
+      obsOverlayEl.style.display = 'none';
+      obsSlotsLayer.innerHTML = '';
+      document.getElementById('obsOverlayUpload').value = '';
+      setCameraViewportInputs({ x: 0, y: 0, w: 100, h: 100 });
+      const badge = document.getElementById('obsStatusBadge');
+      if (badge) {
+        badge.textContent = 'Frame Extended di-reset.';
+        badge.className = 'status-box';
+      }
+      syncAllToExtendedDisplay();
+    };
+
+    document.getElementById('openExtendedBtn').onclick = () => {
+      const popup = window.open(
+        `?mode=display&v=${Date.now()}`,
+        'PhotoboothExtendedDisplay',
+        'popup=yes,width=1280,height=720'
+      );
+      if (!popup) {
+        alert('Popup diblokir browser! Izinkan pop-up untuk localhost:8080.');
+        return;
+      }
+      setTimeout(syncAllToExtendedDisplay, 600);
+      setTimeout(syncAllToExtendedDisplay, 1500);
+    };
+
+    document.getElementById('startSessionBtn').onclick = runPhotoSession;
+    document.getElementById('resetLiveBtn').onclick = () => {
+      capturedShotUrls = [];
+      lastCapturedCanvases = [];
+      currentActiveShotIdx = 0;
+      hideTimerOverlay();
+      hideCaptureIndicator();
+      hideExtendedResultOverlay();
+      if (hudStatusLabel) hudStatusLabel.textContent = 'SIAP FOTO';
+      rebuildRawFrameCanvas([]);
+      recalculateAutoCameraViewport();
+      document.getElementById('statusText').textContent = 'Live Preview Aktif';
+      broadcastToExtended({ type: 'RESET_LIVE', requiredShots });
+    };
+
+    // --- ZOOM LIGHTBOX PREVIEW ---
+    function openZoomPreviewModal() {
+      renderPaperSheet();
+      const zoomModal = document.getElementById('zoomPreviewModal');
+      document.getElementById('zoomPreviewImg').src = paperPreviewCanvas.toDataURL('image/jpeg', 0.95);
+      document.getElementById('zoomPreviewDimLabel').textContent =
+        document.getElementById('paperDimLabel').textContent;
+      zoomModal.classList.add('open');
+    }
+
+    document.getElementById('paperStageBox').onclick = openZoomPreviewModal;
+    document.getElementById('zoomPreviewBtn').onclick = openZoomPreviewModal;
+    document.getElementById('closeZoomModalBtn').onclick = () => {
+      document.getElementById('zoomPreviewModal').classList.remove('open');
+    };
+    document.getElementById('zoomPreviewModal').onclick = (e) => {
+      if (e.target.id === 'zoomPreviewModal') {
+        e.currentTarget.classList.remove('open');
+      }
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.getElementById('zoomPreviewModal').classList.remove('open');
+      }
+    });
+
+    document.getElementById('printBtn').onclick = () => openPrintSessionModal();
+    document.getElementById('downloadBtn').onclick = () => {
+      renderPaperSheet();
+      const spec = getActivePaperSpec();
+      const a = document.createElement('a');
+      a.href = paperPreviewCanvas.toDataURL('image/jpeg', 0.95);
+      a.download = `photobooth-${spec.key}-${Date.now()}.jpg`;
+      a.click();
+    };
+
+    channel.onmessage = (event) => {
+      if (event.data && event.data.type === 'DISPLAY_READY') {
+        syncAllToExtendedDisplay();
+        if (capturedShotUrls.length > 0 && document.getElementById('extendedShowResultToggle')?.checked) {
+          broadcastToExtended({
+            type: 'SESSION_DONE',
+            totalShots: requiredShots,
+            showResult: true,
+            finalResultUrl: paperPreviewCanvas.toDataURL('image/jpeg', 0.88),
+            shotUrls: capturedShotUrls
+          });
+        }
+      }
+    };
+  } else {
+    // MODE EXTENDED DISPLAY (?mode=display)
+    document.getElementById('fullscreenDisplayBtn').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    };
+
+    let lastHandledTs = 0;
+    async function handleExtendedMessage(msg) {
+      if (!msg) return;
+      if (msg.version && msg.version !== APP_VERSION) {
+        window.location.reload();
+        return;
+      }
+      if (msg.ts && msg.ts === lastHandledTs) return;
+      if (msg.ts) lastHandledTs = msg.ts;
+
+      if (msg.type === 'SYNC_ALL') {
+        if (msg.deviceId && msg.deviceId !== currentDeviceId) await startStream(msg.deviceId);
+        applyMirrorAndFilter(msg.mirror, msg.filter);
+        if (msg.cameraViewport) applyCameraViewport(msg.cameraViewport);
+        setExtendedHudVisibility(msg.showExtendedHud !== false);
+        updateHudProgressDots(msg.requiredShots || 1, (msg.capturedUrls || []).length, 0);
+
+        if (msg.overlayUrl) {
+          obsOverlayEl.src = msg.overlayUrl;
+          obsOverlayEl.style.display = 'block';
+        } else {
+          obsOverlayEl.style.display = 'none';
+        }
+        renderFilledSpotsOnMonitor(msg.capturedUrls || [], msg.displaySlots || []);
+      } else if (msg.type === 'COUNTDOWN') {
+        updateHudProgressDots(msg.totalShots, msg.shot - 1, msg.shot);
+        showTimerOverlay(msg.value, msg.total, msg.caption || `POSE FOTO ${msg.shot} / ${msg.totalShots}`, false);
+      } else if (msg.type === 'INTERVAL_COUNTDOWN') {
+        showTimerOverlay(msg.value, msg.total, msg.caption || `FOTO ${msg.nextShot} / ${msg.totalShots} DALAM`, true);
+      } else if (msg.type === 'FLASH') {
+        hideTimerOverlay();
+        triggerFlash();
+      } else if (msg.type === 'CAPTURED') {
+        showCaptureIndicator(msg.shot, msg.totalShots, msg.thumbUrl, msg.durationMs || 1400);
+      } else if (msg.type === 'SESSION_DONE') {
+        if (hudStatusLabel) hudStatusLabel.textContent = `SELESAI (${msg.totalShots}/${msg.totalShots} FOTO)`;
+        if (msg.showResult !== false && msg.finalResultUrl) {
+          showExtendedResultOverlay(msg.finalResultUrl, msg.shotUrls || [], msg.totalShots || 1);
+        }
+      } else if (msg.type === 'HIDE_RESULT') {
+        hideExtendedResultOverlay();
+      } else if (msg.type === 'RESET_LIVE') {
+        obsSlotsLayer.innerHTML = '';
+        hideTimerOverlay();
+        hideCaptureIndicator();
+        hideExtendedResultOverlay();
+        if (hudStatusLabel) hudStatusLabel.textContent = 'SIAP FOTO';
+        updateHudProgressDots(msg.requiredShots || 1, 0, 0);
+      }
+    }
+
+    channel.onmessage = (event) => handleExtendedMessage(event.data);
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'localbooth_live_event_v17' && e.newValue) {
+        try { handleExtendedMessage(JSON.parse(e.newValue)); } catch (_) {}
+      }
+    });
+
+    (async () => {
+      try {
+        const prefs = JSON.parse(localStorage.getItem('localbooth_cam_prefs_v17') || 'null');
+        if (prefs) {
+          if (prefs.deviceId) await startStream(prefs.deviceId);
+          applyMirrorAndFilter(prefs.mirror, prefs.filter);
+          if (prefs.cameraViewport) applyCameraViewport(prefs.cameraViewport);
+          setExtendedHudVisibility(prefs.showExtendedHud !== false);
+        } else {
+          await initCameras();
+        }
+      } catch (_) {
+        await initCameras();
+      }
+      channel.postMessage({ type: 'DISPLAY_READY', version: APP_VERSION });
+    })();
+  }
+})();
+</script>
+</body>
+</html>
